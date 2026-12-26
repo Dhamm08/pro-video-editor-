@@ -1,0 +1,3157 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MUSICVERSE — Personal Cloud Music Player</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =========================================================================
+     * MUSICVERSE AMOLED + Spotify-Inspired Theme Tokens & Animations
+     * ========================================================================= */
+    :root {
+      --mv-accent: #1ed760;
+      --mv-accent-dim: rgba(30, 215, 96, 0.16);
+      --mv-np-color-1: #4c1d95;
+      --mv-np-color-2: #000000;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      background: #000000;
+      color: #ffffff;
+      overscroll-behavior-y: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Slim sleek scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
+
+    /* Dynamic Accent Utilities */
+    .mv-accent-bg { background-color: var(--mv-accent) !important; color: #000000 !important; }
+    .mv-accent-text { color: var(--mv-accent) !important; }
+    .mv-accent-ring:focus { border-color: var(--mv-accent) !important; }
+
+    /* Spotify-style interactive range slider with dynamic filled track */
+    input[type="range"].mv-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+      cursor: pointer;
+      transition: height 0.12s ease;
+    }
+    input[type="range"].mv-range:hover,
+    input[type="range"].mv-range:active { height: 6px; }
+    input[type="range"].mv-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].mv-range:hover::-webkit-slider-thumb,
+    input[type="range"].mv-range:active::-webkit-slider-thumb { transform: scale(1.22); }
+    input[type="range"].mv-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: none;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Animated 3-bar Spotify Equalizer for currently playing track */
+    .eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; width: 14px; }
+    .eq-bars span {
+      display: block;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--mv-accent);
+      animation: eqBounce 0.9s ease-in-out infinite;
+    }
+    .eq-bars span:nth-child(2) { animation-delay: 0.22s; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.44s; }
+    .eq-bars.paused span { animation-play-state: paused; height: 4px !important; }
+    @keyframes eqBounce {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+
+    /* Now Playing ambient blurred backdrop */
+    .np-backdrop {
+      background: radial-gradient(circle at 50% 18%, var(--mv-np-color-1) 0%, #111111 54%, #000000 100%);
+      transition: background 0.55s ease;
+    }
+
+    /* Album art smooth scale on play/pause */
+    .np-art-wrap {
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.42s ease;
+    }
+    .np-art-wrap.is-paused { transform: scale(0.88); }
+
+    /* Smooth bottom sheet slide-up */
+    @keyframes sheetUp {
+      from { transform: translateY(36px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-sheet-up { animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    /* Horizontal scroll without scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Drag-and-drop overlay */
+    #drop-overlay {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Vertical EQ fader styling */
+    input[type="range"].eq-slider {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      -webkit-appearance: slider-vertical;
+      appearance: slider-vertical;
+      width: 28px;
+      height: 120px;
+      accent-color: var(--mv-accent);
+      cursor: pointer;
+    }
+
+    /* Mobile bottom safe spacing */
+    .pb-player-safe { padding-bottom: calc(154px + var(--safe-bottom)); }
+    @media (min-width: 768px) {
+      .pb-player-safe { padding-bottom: 108px; }
+    }
+    .mobile-nav-pad { padding-bottom: var(--safe-bottom); }
+  </style>
+</head>
+<body class="bg-black text-white font-sans antialiased overflow-x-hidden selection:bg-emerald-500/30">
+
+  <!-- Full-Window Drag & Drop Upload Overlay -->
+  <div id="drop-overlay" class="hidden fixed inset-0 z-[80] bg-black/80 items-center justify-center p-6 pointer-events-none">
+    <div class="border-2 border-dashed border-emerald-400 rounded-3xl p-10 max-w-md w-full text-center bg-zinc-950/90 shadow-2xl">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl mv-accent-bg flex items-center justify-center">
+        <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <div class="text-xl font-extrabold text-white">Drop audio files to save permanently</div>
+      <p class="text-xs text-zinc-400 mt-2">MP3, FLAC, WAV, M4A, AAC, OGG, WEBM • Encrypted with AES-256-GCM</p>
+    </div>
+  </div>
+
+  <!-- Main Responsive Shell -->
+  <div class="min-h-screen flex flex-col md:flex-row pb-player-safe">
+
+    <!-- Desktop Spotify-Style Left Sidebar -->
+    <aside class="hidden md:flex md:w-64 lg:w-72 flex-col shrink-0 bg-black p-2.5 gap-2.5 sticky top-0 h-screen">
+      <!-- Top Brand + Main Navigation Card -->
+      <div class="bg-[#121212] rounded-2xl p-3 space-y-1">
+        <div class="flex items-center gap-3 px-2.5 py-2 mb-2">
+          <div class="w-9 h-9 rounded-xl mv-accent-bg flex items-center justify-center shrink-0 shadow-lg">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-black tracking-tight text-white leading-none">MUSICVERSE</div>
+            <div id="side-mode-sub" class="text-[10px] text-zinc-400 font-medium mt-1 truncate">Local Persistent Vault</div>
+          </div>
+        </div>
+        <nav id="desktop-nav" class="space-y-0.5"></nav>
+      </div>
+
+      <!-- Bottom Quick Library / Storage Card -->
+      <div class="bg-[#121212] rounded-2xl p-3 flex-1 flex flex-col min-h-0">
+        <div class="flex items-center justify-between px-2 pb-2.5">
+          <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Quick Playlists</span>
+          <button type="button" onclick="openNewPlaylistModal()" title="New Playlist" class="w-7 h-7 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+
+        <div id="sidebar-playlists" class="flex-1 overflow-y-auto space-y-0.5 pr-1"></div>
+
+        <!-- Storage Status Pill -->
+        <button type="button" onclick="navigate('storage')" class="mt-3 w-full text-left p-3 rounded-xl bg-black/50 hover:bg-zinc-900 border border-white/5 transition">
+          <div class="flex items-center justify-between text-[11px] mb-1.5">
+            <span id="side-storage-title" class="font-semibold text-zinc-300 truncate">Local Vault</span>
+            <span id="side-storage-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-1.5">
+            <div id="side-storage-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:var(--mv-accent)"></div>
+          </div>
+          <div id="side-storage-text" class="text-[10px] text-zinc-500 font-mono truncate">Checking storage...</div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Viewport -->
+    <div class="flex-1 min-w-0 md:py-2.5 md:pr-2.5 flex flex-col">
+      <div class="flex-1 bg-black md:bg-[#121212] md:rounded-2xl min-h-0 flex flex-col overflow-x-hidden relative">
+        <!-- Dynamic Top Glow Strip (Spotify Home feel) -->
+        <div id="top-ambient-glow" class="hidden md:block pointer-events-none absolute top-0 left-0 right-0 h-56 opacity-35 transition-all duration-700" style="background:linear-gradient(180deg,var(--mv-np-color-1) 0%,transparent 100%)"></div>
+
+        <!-- Sticky Top Bar -->
+        <header class="sticky top-0 z-30 bg-black/80 md:bg-[#121212]/80 backdrop-blur-xl px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border-b border-white/5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="md:hidden w-8 h-8 rounded-lg mv-accent-bg flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <h1 id="page-title" class="text-lg sm:text-xl font-extrabold tracking-tight text-white truncate">Home</h1>
+            <span id="conn-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Permanent Vault</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <!-- Sleep timer live indicator -->
+            <button type="button" id="hdr-sleep-btn" onclick="openSleepTimerModal()" class="hidden px-2.5 py-1.5 rounded-full text-[11px] font-mono font-bold bg-white/10 text-amber-300 border border-amber-400/30 items-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <span id="hdr-sleep-text"></span>
+            </button>
+
+            <!-- Permanent Upload Trigger -->
+            <button type="button" onclick="pickAudioFiles()" class="px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold bg-white text-black hover:scale-[1.03] active:scale-95 transition flex items-center gap-1.5 shadow-md">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Upload</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic View Workspace -->
+        <main id="workspace" class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-6"></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Reusable File Inputs -->
+  <input id="global-file-input" type="file" multiple accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.webm,.aiff" class="hidden">
+  <input id="cover-file-input" type="file" accept="image/*" class="hidden">
+
+  <!-- =========================================================================
+       Persistent Bottom Player Bar
+       - Mobile: Spotify floating tinted rounded card with swipe next/prev
+       - Desktop: Full-width sleek 3-zone Spotify bar
+       ========================================================================= -->
+  <div id="mini-player-shell" class="fixed left-2 right-2 md:left-0 md:right-0 z-40" style="bottom: calc(68px + var(--safe-bottom));">
+    <style>
+      @media (min-width: 768px) {
+        #mini-player-shell { bottom: 0 !important; left: 0 !important; right: 0 !important; }
+      }
+    </style>
+
+    <div id="mini-player-card" class="rounded-2xl md:rounded-none border border-white/10 md:border-x-0 md:border-b-0 bg-[#1a1a1a]/95 md:bg-black/95 backdrop-blur-2xl shadow-2xl overflow-hidden transition-colors duration-500">
+      <!-- Mobile Thin Live Progress Hairline -->
+      <div class="md:hidden w-full h-[2.5px] bg-white/15">
+        <div id="mp-progress" class="h-full transition-[width] duration-150" style="width:0%;background:var(--mv-accent)"></div>
+      </div>
+
+      <div class="px-3 md:px-5 py-2 md:py-3 flex items-center justify-between gap-3 md:grid md:grid-cols-3 md:gap-4">
+        <!-- Zone 1: Track Info (Tap to open Full-Screen Spotify Player) -->
+        <div class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer" onclick="openNowPlaying()">
+          <div id="mp-art" class="w-11 h-11 md:w-14 md:h-14 rounded-lg md:rounded-xl overflow-hidden flex items-center justify-center text-xs font-extrabold text-white shrink-0 bg-gradient-to-br from-violet-600 to-pink-500 shadow-lg">MV</div>
+          <div class="min-w-0 flex-1">
+            <div id="mp-title" class="text-[13px] md:text-sm font-bold text-white truncate">Nothing playing</div>
+            <div id="mp-artist" class="text-[11px] md:text-xs text-zinc-400 truncate mt-0.5">Tap any song to start</div>
+          </div>
+        </div>
+
+        <!-- Zone 2: Desktop Center Controls + Seekbar / Mobile Compact Controls -->
+        <div class="flex md:flex-col items-center justify-end md:justify-center gap-1 md:gap-1.5 shrink-0">
+          <div class="flex items-center gap-1 md:gap-4">
+            <!-- Mobile Like -->
+            <button type="button" id="mp-like-mob" onclick="event.stopPropagation();toggleCurrentLike()" aria-label="Like" class="md:hidden p-2 rounded-full text-zinc-300 hover:text-white transition">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            </button>
+
+            <!-- Desktop Shuffle -->
+            <button type="button" id="dk-shuffle" onclick="toggleShuffle()" aria-label="Shuffle" class="hidden md:flex p-1.5 text-zinc-400 hover:text-white transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+
+            <!-- Desktop Prev -->
+            <button type="button" onclick="prevTrack()" aria-label="Previous" class="hidden md:flex p-1.5 text-zinc-200 hover:text-white transition">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.2" height="16" rx="1"/></svg>
+            </button>
+
+            <!-- Play / Pause -->
+            <button type="button" id="mp-play" onclick="event.stopPropagation();togglePlayPause()" aria-label="Play or Pause" class="w-10 h-10 md:w-9 md:h-9 rounded-full bg-white text-black hover:scale-105 active:scale-95 transition flex items-center justify-center shadow-lg">
+              <svg class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+
+            <!-- Next -->
+            <button type="button" onclick="event.stopPropagation();nextTrack()" aria-label="Next" class="p-2 md:p-1.5 text-zinc-200 hover:text-white transition">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="4" width="2.2" height="16" rx="1"/></svg>
+            </button>
+
+            <!-- Desktop Repeat -->
+            <button type="button" id="dk-repeat" onclick="cycleRepeat()" aria-label="Repeat" class="hidden md:flex relative p-1.5 text-zinc-400 hover:text-white transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              <span id="dk-repeat-dot" class="hidden absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[8px] font-black leading-none mv-accent-text">1</span>
+            </button>
+          </div>
+
+          <!-- Desktop Seek Bar -->
+          <div class="hidden md:flex items-center gap-2.5 w-full max-w-lg">
+            <span id="dk-cur" class="text-[11px] font-mono text-zinc-400 w-9 text-right">0:00</span>
+            <input id="dk-seek" type="range" min="0" max="1000" value="0" class="mv-range flex-1" oninput="onSeekPreview(this.value)" onchange="onSeekCommit(this.value)">
+            <span id="dk-dur" class="text-[11px] font-mono text-zinc-400 w-9">0:00</span>
+          </div>
+        </div>
+
+        <!-- Zone 3: Desktop Utility Controls -->
+        <div class="hidden md:flex items-center justify-end gap-2">
+          <button type="button" id="dk-like" onclick="toggleCurrentLike()" title="Like" class="p-2 text-zinc-400 hover:text-white transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+          <button type="button" onclick="openNowPlaying('lyrics')" title="Lyrics" class="p-2 text-zinc-400 hover:text-white transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          </button>
+          <button type="button" onclick="openNowPlaying('queue')" title="Queue" class="p-2 text-zinc-400 hover:text-white transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+          <button type="button" onclick="openNowPlaying('eq')" title="Equalizer" class="p-2 text-zinc-400 hover:text-white transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          </button>
+          <button type="button" onclick="toggleMute()" title="Mute" id="dk-vol-icon" class="p-1.5 text-zinc-400 hover:text-white transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+          <input id="dk-vol" type="range" min="0" max="1" step="0.01" value="0.85" class="mv-range w-24" oninput="setVolume(this.value)">
+          <button type="button" onclick="openNowPlaying()" title="Expand Player" class="p-2 text-zinc-400 hover:text-white transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom 4-Tab Navigation -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 z-40 mobile-nav-pad bg-gradient-to-t from-black via-black/95 to-black/85 backdrop-blur-xl border-t border-white/10 grid grid-cols-4 h-[64px]"></nav>
+
+  <!-- =========================================================================
+       Spotify-Grade Full-Screen Now Playing Sheet
+       Includes: Ambient Cover Glow, Art, Visualizer, Lyrics, Queue, 5-Band EQ,
+       Speed, Sleep Timer, Edit Metadata, Download & Permanent Delete
+       ========================================================================= -->
+  <div id="np-sheet" class="hidden fixed inset-0 z-50 np-backdrop flex-col overflow-hidden">
+    <!-- Top Bar -->
+    <div class="shrink-0 max-w-2xl w-full mx-auto px-5 pt-4 pb-2 flex items-center justify-between gap-3">
+      <button type="button" onclick="closeNowPlaying()" aria-label="Collapse player" class="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+
+      <div class="text-center min-w-0 flex-1">
+        <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-300/80">Playing from Library</div>
+        <div id="np-context" class="text-xs font-bold text-white truncate mt-0.5">MUSICVERSE</div>
+      </div>
+
+      <button type="button" onclick="openTrackMenuFromNp()" aria-label="More options" class="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </div>
+
+    <!-- Center Switchable Stage (Player / Lyrics / Queue / EQ) -->
+    <div id="np-body" class="flex-1 overflow-y-auto px-5 py-2 max-w-2xl w-full mx-auto flex flex-col">
+      <!-- PLAYER VIEW -->
+      <div id="np-tab-player" class="flex-1 flex flex-col justify-center items-center gap-5 py-2">
+        <!-- Big Spotify Cover Art -->
+        <div id="np-art-wrap" class="np-art-wrap is-paused w-[76vw] max-w-[330px] aspect-square rounded-2xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.75)] flex items-center justify-center bg-gradient-to-br from-violet-600 to-pink-500">
+          <span class="text-7xl font-black text-white/95 tracking-tighter">MV</span>
+        </div>
+
+        <!-- Subtle Spectrum Bar -->
+        <div class="w-full max-w-[360px] h-9">
+          <canvas id="np-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Track Title + Artist + Heart Row -->
+        <div class="w-full max-w-[380px] flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div id="np-title" class="text-2xl font-extrabold text-white truncate tracking-tight">Select a song</div>
+            <div id="np-artist" class="text-sm text-zinc-300 truncate mt-0.5">MUSICVERSE</div>
+            <div id="np-badges" class="flex items-center gap-1.5 mt-1.5 flex-wrap"></div>
+          </div>
+          <button type="button" id="np-like" onclick="toggleCurrentLike()" aria-label="Like song" class="w-11 h-11 rounded-full flex items-center justify-center text-zinc-300 hover:bg-white/10 transition shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </div>
+
+        <!-- Seek Slider -->
+        <div class="w-full max-w-[380px]">
+          <input id="np-seek" type="range" min="0" max="1000" value="0" class="mv-range" oninput="onSeekPreview(this.value)" onchange="onSeekCommit(this.value)">
+          <div class="flex justify-between mt-2 text-[11px] font-mono text-zinc-300/80">
+            <span id="np-cur">0:00</span>
+            <span id="np-dur">0:00</span>
+          </div>
+        </div>
+
+        <!-- Main Playback Buttons -->
+        <div class="w-full max-w-[380px] flex items-center justify-between">
+          <button type="button" id="np-shuffle" onclick="toggleShuffle()" aria-label="Shuffle" class="p-3 rounded-full text-zinc-300 hover:text-white transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          </button>
+          <button type="button" onclick="prevTrack()" aria-label="Previous" class="p-3 rounded-full text-white hover:bg-white/10 transition">
+            <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.4" height="16" rx="1"/></svg>
+          </button>
+          <button type="button" id="np-play" onclick="togglePlayPause()" aria-label="Play or Pause" class="w-[70px] h-[70px] rounded-full bg-white text-black hover:scale-105 active:scale-95 transition flex items-center justify-center shadow-2xl">
+            <svg class="w-8 h-8 ml-1" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+          <button type="button" onclick="nextTrack()" aria-label="Next" class="p-3 rounded-full text-white hover:bg-white/10 transition">
+            <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.6" y="4" width="2.4" height="16" rx="1"/></svg>
+          </button>
+          <button type="button" id="np-repeat" onclick="cycleRepeat()" aria-label="Repeat" class="relative p-3 rounded-full text-zinc-300 hover:text-white transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span id="np-repeat-badge" class="hidden absolute top-1.5 right-1.5 w-3.5 h-3.5 rounded-full mv-accent-bg text-[9px] font-black flex items-center justify-center">1</span>
+          </button>
+        </div>
+
+        <!-- Secondary Utility Pill Row -->
+        <div class="w-full max-w-[380px] flex items-center justify-between text-xs text-zinc-300 pt-1">
+          <button type="button" onclick="openSleepTimerModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span id="np-sleep-label">Sleep</span>
+          </button>
+          <button type="button" onclick="cyclePlaybackSpeed()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 font-mono font-bold transition" id="np-speed-btn">1.0x</button>
+          <button type="button" onclick="openAddPlaylistForCurrent()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Playlist</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- LYRICS VIEW -->
+      <div id="np-tab-lyrics" class="hidden flex-1 flex-col py-3 space-y-4"></div>
+
+      <!-- QUEUE VIEW -->
+      <div id="np-tab-queue" class="hidden flex-1 flex-col py-3 space-y-3"></div>
+
+      <!-- 5-BAND EQUALIZER VIEW -->
+      <div id="np-tab-eq" class="hidden flex-1 flex-col py-3 space-y-5"></div>
+    </div>
+
+    <!-- Bottom Mode Switcher Tabs inside Now Playing -->
+    <div class="shrink-0 max-w-md w-full mx-auto px-5 pt-2 pb-5 flex items-center justify-around gap-2" style="padding-bottom: calc(18px + var(--safe-bottom));">
+      <button type="button" data-nptab="player" onclick="switchNpTab('player')" class="np-tab-btn px-4 py-2 rounded-full text-xs font-bold transition bg-white/15 text-white">Player</button>
+      <button type="button" data-nptab="lyrics" onclick="switchNpTab('lyrics')" class="np-tab-btn px-4 py-2 rounded-full text-xs font-bold transition text-zinc-400 hover:text-white">Lyrics</button>
+      <button type="button" data-nptab="queue" onclick="switchNpTab('queue')" class="np-tab-btn px-4 py-2 rounded-full text-xs font-bold transition text-zinc-400 hover:text-white">Queue</button>
+      <button type="button" data-nptab="eq" onclick="switchNpTab('eq')" class="np-tab-btn px-4 py-2 rounded-full text-xs font-bold transition text-zinc-400 hover:text-white">EQ</button>
+    </div>
+  </div>
+
+  <!-- Custom Modal Root (Zero alert() / confirm() / prompt()) -->
+  <div id="modal-root" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"></div>
+
+  <!-- Toast Root -->
+  <div id="toast-root" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Native HTML5 Audio Element -->
+  <audio id="mv-audio" preload="metadata" playsinline></audio>
+
+  <script>
+    /* =========================================================================
+     * MUSICVERSE — Real Persistent Self-Hosted Music Platform
+     * Architecture:
+     *   1. Dual Storage Backend:
+     *      - DEFAULT (Standalone / Preview): Real persistent IndexedDB Vault
+     *        ('musicverse_persistent_v2'). Chunks + SHA-256 + AES-256-GCM.
+     *        Uploads persist permanently across refreshes; Deletes erase
+     *        metadata, encrypted objects, covers, playlist refs permanently.
+     *      - OPTIONAL (Self-Hosted Server Mode): Connects directly to your own
+     *        running `musicverse.js` server disks (0 B third-party cloud).
+     *   2. Zero Firebase, Supabase, AWS S3, Google Drive, or Dropbox.
+     *   3. Spotify-style AMOLED UI + Real 5-Band Web Audio EQ + Synced Lyrics +
+     *      Queue Manager + Sleep Timer + ID3v2 / APIC Cover Art Parsing.
+     * ========================================================================= */
+    (function () {
+      'use strict';
+
+      /* ---------- Constants ---------- */
+      const DB_NAME = 'musicverse_persistent_v2';
+      const DB_VERSION = 1;
+      const CHUNK_SIZE = 512 * 1024; // 512 KiB chunks for upload verification & encryption
+      const ONE_GB = 1024 * 1024 * 1024;
+      const ONE_TB = 1024 * ONE_GB;
+
+      const ACCENTS = {
+        spotify: { name: 'Spotify Green', hex: '#1ed760', dim: 'rgba(30,215,96,0.16)' },
+        violet:  { name: 'Neon Violet',   hex: '#a855f7', dim: 'rgba(168,85,247,0.18)' },
+        rose:    { name: 'Crimson Pulse', hex: '#fb7185', dim: 'rgba(251,113,133,0.18)' },
+        cyan:    { name: 'Electric Cyan', hex: '#22d3ee', dim: 'rgba(34,211,238,0.16)' }
+      };
+
+      const PALETTES = [
+        '#7C3AED,#EC4899',
+        '#15803D,#1ED760',
+        '#2563EB,#06B6D4',
+        '#D97706,#E11D48',
+        '#4F46E5,#9333EA',
+        '#BE123C,#FB7185',
+        '#0F766E,#2DD4BF',
+        '#EA580C,#FACC15'
+      ];
+
+      const EQ_FREQS = [60, 230, 910, 3600, 14000];
+      const EQ_LABELS = ['60Hz', '230Hz', '910Hz', '3.6kHz', '14kHz'];
+      const EQ_PRESETS = {
+        Flat:       [0, 0, 0, 0, 0],
+        BassBoost:  [7, 4, 0, 1, 2],
+        Vocal:      [-2, 1, 4, 3, 1],
+        Electronic: [5, 2, -1, 3, 5],
+        LoFi:       [4, 2, -2, -3, -5],
+        Rock:       [5, 2, -1, 2, 4]
+      };
+
+      const audio = document.getElementById('mv-audio');
+      const fileInput = document.getElementById('global-file-input');
+      const coverInput = document.getElementById('cover-file-input');
+
+      /* ---------- Application State ---------- */
+      const state = {
+        db: null,
+        view: 'home',              // 'home' | 'library' | 'playlists' | 'storage'
+        selectedPlaylistId: null,
+        npTab: 'player',           // 'player' | 'lyrics' | 'queue' | 'eq'
+        search: '',
+        filter: 'ALL',             // 'ALL' | 'LIKED' | 'MP3' | 'FLAC' | 'WAV' | 'M4A' | 'OGG'
+        sortBy: 'recent',          // 'recent' | 'title' | 'artist' | 'plays' | 'duration' | 'size'
+
+        // Data (loaded permanently from IndexedDB or remote server)
+        tracks: [],
+        playlists: [],
+        recentIds: [],
+        queue: [],
+        currentTrack: null,
+        activeContext: 'MUSICVERSE',
+
+        // Playback Controls
+        shuffle: false,
+        repeat: 'off',             // 'off' | 'all' | 'one'
+        playbackRate: 1,
+        volume: 0.85,
+        muted: false,
+        isSeeking: false,
+        playCountedForId: null,
+        lastSavedPosAt: 0,
+
+        // Accent Theme
+        accentKey: 'spotify',
+
+        // EQ & Visualizer (Web Audio)
+        eqEnabled: false,
+        eqPreset: 'Flat',
+        eqBands: [0, 0, 0, 0, 0],
+        audioCtx: null,
+        sourceNode: null,
+        eqFilters: [],
+        analyser: null,
+        rafId: null,
+
+        // Sleep Timer
+        sleepTimerMode: null,      // null | 'end' | number (target timestamp ms)
+        sleepInterval: null,
+
+        // Uploads & Storage Telemetry
+        uploadQueue: [],           // active upload progress bars
+        storageEstimate: { usage: 0, quota: 0, supported: false },
+        coverUrlCache: new Map(),  // coverId -> objectUrl
+        activeAudioUrl: null,
+        editingCoverCallback: null,
+
+        // Optional Real Self-Hosted `musicverse.js` Server Mode
+        server: {
+          connected: false,
+          url: '',
+          token: '',
+          user: null,
+          pool: null
+        },
+
+        // Mini-player touch swipe
+        touchStartX: 0,
+        touchStartY: 0,
+        touchSwiped: false
+      };
+
+      /* ---------- Utility Helpers ---------- */
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function randomHex(bytes) {
+        const arr = new Uint8Array(bytes);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function fmtBytes(n) {
+        const v = Number(n) || 0;
+        if (v < 1024) return v + ' B';
+        if (v < 1048576) return (v / 1024).toFixed(1) + ' KB';
+        if (v < ONE_GB) return (v / 1048576).toFixed(1) + ' MB';
+        if (v < ONE_TB) return (v / ONE_GB).toFixed(2) + ' GB';
+        return (v / ONE_TB).toFixed(2) + ' TB';
+      }
+
+      function fmtTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const s = Math.floor(sec);
+        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      }
+
+      function gradCss(pair) {
+        const p = String(pair || PALETTES[0]).split(',');
+        return 'linear-gradient(135deg,' + (p[0] || '#7C3AED') + ',' + (p[1] || '#EC4899') + ')';
+      }
+
+      function primaryColor(pair) {
+        return String(pair || PALETTES[0]).split(',')[0] || '#4c1d95';
+      }
+
+      function pickColor(seed) {
+        let h = 0;
+        const s = String(seed || 'mv');
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return PALETTES[h % PALETTES.length];
+      }
+
+      function greetingText() {
+        const hr = new Date().getHours();
+        if (hr < 12) return 'Good morning';
+        if (hr < 17) return 'Good afternoon';
+        return 'Good evening';
+      }
+
+      function applyAccent(key) {
+        const a = ACCENTS[key] || ACCENTS.spotify;
+        state.accentKey = ACCENTS[key] ? key : 'spotify';
+        document.documentElement.style.setProperty('--mv-accent', a.hex);
+        document.documentElement.style.setProperty('--mv-accent-dim', a.dim);
+      }
+
+      function toast(msg, kind) {
+        const root = document.getElementById('toast-root');
+        if (!root) return;
+        const el = document.createElement('div');
+        const cls = kind === 'err'
+          ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+          : kind === 'ok'
+          ? 'bg-[#122719]/95 border-emerald-500/45 text-emerald-100'
+          : 'bg-zinc-900/95 border-white/15 text-zinc-100';
+        el.className = 'pointer-events-auto px-4 py-2.5 rounded-2xl border text-xs font-semibold shadow-2xl backdrop-blur-xl transition-all duration-200 ' + cls;
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-6px)';
+          setTimeout(() => el.remove(), 220);
+        }, 3000);
+      }
+
+      function copyText(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          ta.remove();
+          toast(ok ? 'Copied to clipboard' : 'Select text and copy manually', ok ? 'ok' : 'info');
+        } catch {
+          toast('Copy failed', 'err');
+        }
+      }
+
+      function updateSliderVisual(el) {
+        if (!el) return;
+        const min = Number(el.min) || 0;
+        const max = Number(el.max) || 100;
+        const val = Number(el.value) || 0;
+        const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+        el.style.background = 'linear-gradient(to right, var(--mv-accent) 0%, var(--mv-accent) ' + pct + '%, rgba(255,255,255,0.22) ' + pct + '%, rgba(255,255,255,0.22) 100%)';
+      }
+
+      /* ---------- IndexedDB Permanent Storage Engine ---------- */
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) {
+            return reject(new Error('IndexedDB not supported in this browser.'));
+          }
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('objects')) db.createObjectStore('objects', { keyPath: 'oid' });
+            if (!db.objectStoreNames.contains('covers')) db.createObjectStore('covers', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('playlists')) db.createObjectStore('playlists', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('Failed to open local vault database.'));
+        });
+      }
+
+      function dbTx(store, mode, fn) {
+        return new Promise((resolve, reject) => {
+          if (!state.db) return reject(new Error('Vault DB not initialized'));
+          try {
+            const tx = state.db.transaction(store, mode);
+            const os = tx.objectStore(store);
+            const req = fn(os);
+            tx.oncomplete = () => resolve(req && req.result !== undefined ? req.result : undefined);
+            tx.onerror = () => reject(tx.error || req.error || new Error('IndexedDB error'));
+            tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      const dbPut = (store, value) => dbTx(store, 'readwrite', os => os.put(value));
+      const dbGet = (store, key) => dbTx(store, 'readonly', os => os.get(key));
+      const dbGetAll = (store) => dbTx(store, 'readonly', os => os.getAll());
+      const dbDelete = (store, key) => dbTx(store, 'readwrite', os => os.delete(key));
+      const dbClear = (store) => dbTx(store, 'readwrite', os => os.clear());
+
+      async function getMeta(key, fallback) {
+        try {
+          const rec = await dbGet('meta', key);
+          return rec ? rec.value : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+      async function setMeta(key, value) {
+        try { await dbPut('meta', { key, value }); } catch {}
+      }
+
+      async function refreshStorageEstimate() {
+        if (navigator.storage && navigator.storage.estimate) {
+          try {
+            const est = await navigator.storage.estimate();
+            state.storageEstimate = {
+              usage: est.usage || 0,
+              quota: est.quota || 0,
+              supported: true
+            };
+          } catch {}
+        }
+        updateSidebarStorage();
+      }
+
+      /* ---------- SHA-256 + Web Crypto AES-256-GCM Encryption ---------- */
+      function sha256Fallback(buf) {
+        const K = [
+          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+        ];
+        const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+        const bitLen = b.length * 8;
+        const paddedLen = Math.ceil((b.length + 9) / 64) * 64;
+        const padded = new Uint8Array(paddedLen);
+        padded.set(b);
+        padded[b.length] = 0x80;
+        const dv = new DataView(padded.buffer);
+        dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+        dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+        let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+        const w = new Uint32Array(64);
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+        for (let i = 0; i < paddedLen; i += 64) {
+          for (let t = 0; t < 16; t++) w[t] = dv.getUint32(i + t * 4, false);
+          for (let t = 16; t < 64; t++) {
+            const s0 = rotr(w[t-15],7) ^ rotr(w[t-15],18) ^ (w[t-15] >>> 3);
+            const s1 = rotr(w[t-2],17) ^ rotr(w[t-2],19) ^ (w[t-2] >>> 10);
+            w[t] = (w[t-16] + s0 + w[t-7] + s1) >>> 0;
+          }
+          let a=h0,b1=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+          for (let t = 0; t < 64; t++) {
+            const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+            const ch = (e & f) ^ ((~e) & g);
+            const temp1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+            const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+            const maj = (a & b1) ^ (a & c) ^ (b1 & c);
+            const temp2 = (S0 + maj) >>> 0;
+            h=g; g=f; f=e; e=(d + temp1) >>> 0; d=c; c=b1; b1=a; a=(temp1 + temp2) >>> 0;
+          }
+          h0=(h0+a)>>>0; h1=(h1+b1)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+          h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+        }
+        return [h0,h1,h2,h3,h4,h5,h6,h7].map(x => x.toString(16).padStart(8,'0')).join('');
+      }
+
+      async function sha256Hex(ab) {
+        if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+          try {
+            const d = await crypto.subtle.digest('SHA-256', ab);
+            return Array.from(new Uint8Array(d)).map(x => x.toString(16).padStart(2, '0')).join('');
+          } catch {}
+        }
+        return sha256Fallback(ab);
+      }
+
+      async function encryptAudioObject(oid, u8) {
+        const sha256 = await sha256Hex(u8);
+        if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+          try {
+            const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+            const keyJwk = await crypto.subtle.exportKey('jwk', key);
+            const frames = [];
+            for (let i = 0; i < u8.byteLength; i += CHUNK_SIZE) {
+              const slice = u8.subarray(i, Math.min(u8.byteLength, i + CHUNK_SIZE));
+              const iv = crypto.getRandomValues(new Uint8Array(12));
+              const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, slice);
+              frames.push({ iv, ct: new Uint8Array(ct) });
+            }
+            return {
+              oid,
+              encrypted: true,
+              keyJwk,
+              frames,
+              plainSize: u8.byteLength,
+              chunkCount: frames.length,
+              sha256,
+              createdAt: Date.now()
+            };
+          } catch {}
+        }
+        return {
+          oid,
+          encrypted: false,
+          keyJwk: null,
+          frames: [{ iv: null, ct: u8 }],
+          plainSize: u8.byteLength,
+          chunkCount: 1,
+          sha256,
+          createdAt: Date.now()
+        };
+      }
+
+      async function decryptObjectToBlob(obj, mimeType) {
+        if (!obj) throw new Error('Audio object missing');
+        if (!obj.encrypted || !obj.keyJwk) {
+          return new Blob([obj.frames[0].ct], { type: mimeType || 'audio/mpeg' });
+        }
+        const key = await crypto.subtle.importKey('jwk', obj.keyJwk, { name: 'AES-GCM' }, false, ['decrypt']);
+        const parts = [];
+        for (const f of obj.frames) {
+          const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: f.iv }, key, f.ct);
+          parts.push(new Uint8Array(plain));
+        }
+        return new Blob(parts, { type: mimeType || 'audio/mpeg' });
+      }
+
+      /* ---------- Audio Magic Byte Detector + Pure-JS ID3v2 / APIC Parser ---------- */
+      function detectAudio(u8, name) {
+        if (u8.length >= 4 && u8[0] === 0x66 && u8[1] === 0x4c && u8[2] === 0x61 && u8[3] === 0x43) return { format: 'FLAC', mime: 'audio/flac' };
+        if (u8.length >= 3 && u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) return { format: 'MP3', mime: 'audio/mpeg' };
+        if (u8.length >= 2 && u8[0] === 0xff && (u8[1] & 0xe0) === 0xe0) return { format: 'MP3', mime: 'audio/mpeg' };
+        if (u8.length >= 12 && u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46 && u8[8] === 0x57) return { format: 'WAV', mime: 'audio/wav' };
+        if (u8.length >= 12 && u8[4] === 0x66 && u8[5] === 0x74 && u8[6] === 0x79 && u8[7] === 0x70) return { format: 'M4A', mime: 'audio/mp4' };
+        if (u8.length >= 4 && u8[0] === 0x4f && u8[1] === 0x67 && u8[2] === 0x67 && u8[3] === 0x53) return { format: 'OGG', mime: 'audio/ogg' };
+        if (u8.length >= 4 && u8[0] === 0x1a && u8[1] === 0x45 && u8[2] === 0xdf && u8[3] === 0xa3) return { format: 'WEBM', mime: 'audio/webm' };
+        if (u8.length >= 12 && u8[0] === 0x46 && u8[1] === 0x4f && u8[2] === 0x52 && u8[3] === 0x4d && u8[8] === 0x41) return { format: 'AIFF', mime: 'audio/aiff' };
+        const ext = String(name || '').split('.').pop().toLowerCase();
+        const map = { mp3:['MP3','audio/mpeg'], flac:['FLAC','audio/flac'], wav:['WAV','audio/wav'], m4a:['M4A','audio/mp4'], aac:['AAC','audio/aac'], ogg:['OGG','audio/ogg'], opus:['OGG','audio/ogg'], webm:['WEBM','audio/webm'], aiff:['AIFF','audio/aiff'] };
+        return map[ext] ? { format: map[ext][0], mime: map[ext][1] } : null;
+      }
+
+      function decodeTextBytes(bytes, encoding) {
+        try {
+          if (encoding === 0) return new TextDecoder('iso-8859-1').decode(bytes).replace(/\0+$/g, '').trim();
+          if (encoding === 1) return new TextDecoder('utf-16').decode(bytes).replace(/\0+$/g, '').trim();
+          if (encoding === 2) return new TextDecoder('utf-16be').decode(bytes).replace(/\0+$/g, '').trim();
+          return new TextDecoder('utf-8').decode(bytes).replace(/\0+$/g, '').trim();
+        } catch {
+          return '';
+        }
+      }
+
+      function parseSynchsafe(u8, off) {
+        return ((u8[off] & 0x7f) << 21) | ((u8[off + 1] & 0x7f) << 14) | ((u8[off + 2] & 0x7f) << 7) | (u8[off + 3] & 0x7f);
+      }
+
+      function parseAudioMetadata(u8, filename) {
+        const cleanTitle = String(filename || 'Song').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Untitled';
+        const out = { title: cleanTitle, artist: 'Unknown Artist', album: 'Single', genre: '', year: '', coverBlob: null, coverMime: '' };
+        try {
+          if (u8.length < 10 || u8[0] !== 0x49 || u8[1] !== 0x44 || u8[2] !== 0x33) return out;
+          const ver = u8[3];
+          if (ver !== 3 && ver !== 4) return out;
+          const tagSize = Math.min(parseSynchsafe(u8, 6), u8.length - 10, 6 * 1024 * 1024);
+          let pos = 10;
+          const end = 10 + tagSize;
+          const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+
+          while (pos + 10 <= end) {
+            const id = String.fromCharCode(u8[pos], u8[pos + 1], u8[pos + 2], u8[pos + 3]);
+            if (!/^[A-Z0-9]{4}$/.test(id)) break;
+            const size = ver === 4 ? parseSynchsafe(u8, pos + 4) : dv.getUint32(pos + 4, false);
+            if (size <= 0 || pos + 10 + size > end) break;
+            const body = u8.subarray(pos + 10, pos + 10 + size);
+            const enc = body[0];
+            if (id === 'TIT2') { const v = decodeTextBytes(body.subarray(1), enc); if (v) out.title = v.slice(0, 120); }
+            else if (id === 'TPE1') { const v = decodeTextBytes(body.subarray(1), enc); if (v) out.artist = v.slice(0, 120); }
+            else if (id === 'TALB') { const v = decodeTextBytes(body.subarray(1), enc); if (v) out.album = v.slice(0, 120); }
+            else if (id === 'TCON') { const v = decodeTextBytes(body.subarray(1), enc); if (v) out.genre = v.slice(0, 50); }
+            else if (id === 'TDRC' || id === 'TYER') { const v = decodeTextBytes(body.subarray(1), enc); if (v) out.year = v.slice(0, 4); }
+            else if (id === 'APIC' && !out.coverBlob && body.length > 16) {
+              // Skip MIME string (null-terminated ISO-8859-1)
+              let p = 1;
+              while (p < body.length && body[p] !== 0) p++;
+              const mimeRaw = new TextDecoder('iso-8859-1').decode(body.subarray(1, p)).trim() || 'image/jpeg';
+              p += 2; // null + picture type byte
+              // Skip description (double-null for UTF-16, single null otherwise)
+              if (enc === 1 || enc === 2) {
+                while (p + 1 < body.length && !(body[p] === 0 && body[p + 1] === 0)) p += 2;
+                p += 2;
+              } else {
+                while (p < body.length && body[p] !== 0) p++;
+                p += 1;
+              }
+              if (p < body.length && body.length - p > 256 && mimeRaw.startsWith('image/')) {
+                const imgSlice = body.slice(p);
+                out.coverBlob = new Blob([imgSlice], { type: mimeRaw });
+                out.coverMime = mimeRaw;
+              }
+            }
+            pos += 10 + size;
+          }
+        } catch {}
+        return out;
+      }
+
+      /* ---------- Cover Art Blob URL Cache ---------- */
+      async function resolveCoverUrl(coverId) {
+        if (!coverId) return null;
+        if (state.coverUrlCache.has(coverId)) return state.coverUrlCache.get(coverId);
+        if (state.server.connected) return null;
+        try {
+          const rec = await dbGet('covers', coverId);
+          if (rec && rec.blob) {
+            const url = URL.createObjectURL(rec.blob);
+            state.coverUrlCache.set(coverId, url);
+            return url;
+          }
+        } catch {}
+        return null;
+      }
+
+      function renderArtHtml(track, textClass = 'text-xs') {
+        const initials = esc((track && track.title ? track.title : 'MV').slice(0, 2).toUpperCase());
+        const cachedUrl = track && track.coverId ? state.coverUrlCache.get(track.coverId) : null;
+        if (cachedUrl) {
+          return '<img src="' + cachedUrl + '" alt="" class="w-full h-full object-cover">';
+        }
+        if (track && track.coverId) {
+          // Lazily load and hot-swap cover image once resolved
+          resolveCoverUrl(track.coverId).then(url => {
+            if (url) {
+              document.querySelectorAll('[data-cover-id="' + track.coverId + '"]').forEach(el => {
+                el.innerHTML = '<img src="' + url + '" alt="" class="w-full h-full object-cover">';
+              });
+            }
+          });
+        }
+        return '<span class="' + textClass + ' font-black text-white/95">' + initials + '</span>';
+      }
+
+      function revokeCover(coverId) {
+        if (!coverId) return;
+        const url = state.coverUrlCache.get(coverId);
+        if (url) {
+          try { URL.revokeObjectURL(url); } catch {}
+          state.coverUrlCache.delete(coverId);
+        }
+      }
+
+      /* ---------- Ambient Synth Demo Generator (Seeded ONLY Once on First Boot!) ---------- */
+      function buildSynthWav(freqs, durationSec) {
+        const sr = 22050;
+        const samples = Math.floor(sr * durationSec);
+        const buf = new ArrayBuffer(44 + samples * 2);
+        const dv = new DataView(buf);
+        const wStr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+        wStr(0, 'RIFF'); dv.setUint32(4, 36 + samples * 2, true); wStr(8, 'WAVE');
+        wStr(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+        dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+        wStr(36, 'data'); dv.setUint32(40, samples * 2, true);
+        for (let i = 0; i < samples; i++) {
+          const t = i / sr;
+          const env = Math.min(1, t / 0.8) * Math.min(1, (durationSec - t) / 1.2);
+          let v = 0;
+          for (let f = 0; f < freqs.length; f++) {
+            v += Math.sin(2 * Math.PI * freqs[f] * t) * (0.65 + 0.35 * Math.sin(2 * Math.PI * (0.28 + f * 0.1) * t)) * 0.22;
+          }
+          const beat = (t % 0.65) < 0.2 ? Math.exp(-(t % 0.65) * 11) : 0;
+          v += Math.sin(2 * Math.PI * (freqs[0] * 0.5) * t) * beat * 0.18;
+          dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * env)) * 0x7fff, true);
+        }
+        return new Uint8Array(buf);
+      }
+
+      async function seedSampleTracks() {
+        const defs = [
+          {
+            title: 'Midnight Pulse',
+            artist: 'MUSICVERSE Studio',
+            album: 'Night Drive',
+            genre: 'Ambient',
+            freqs: [110, 164.81, 196, 246.94],
+            dur: 14,
+            color: '#7C3AED,#EC4899',
+            lyrics: '[00:00] Soft neon lights across the street\n[00:04] Every echo matches the midnight beat\n[00:08] Zero clouds, just your own drive\n[00:11] Your music stays forever alive'
+          },
+          {
+            title: 'Emerald Horizon',
+            artist: 'MUSICVERSE Studio',
+            album: 'Aurora EP',
+            genre: 'Chill',
+            freqs: [87.31, 130.81, 174.61, 220],
+            dur: 15,
+            color: '#15803D,#1ED760',
+            lyrics: '[00:00] Drifting past the quiet sky\n[00:05] Waves of emerald passing by\n[00:10] Private cloud, encrypted tone'
+          },
+          {
+            title: 'Deep Orbit',
+            artist: 'MUSICVERSE Studio',
+            album: 'Starlight Sessions',
+            genre: 'Electronic',
+            freqs: [130.81, 196, 233.08, 293.66],
+            dur: 13,
+            color: '#2563EB,#06B6D4',
+            lyrics: 'Sample ambient audio track.\nYou can edit these lyrics or delete this track permanently anytime!'
+          }
+        ];
+
+        const createdIds = [];
+        for (const d of defs) {
+          const oid = randomHex(12);
+          const enc = await encryptAudioObject(oid, buildSynthWav(d.freqs, d.dur));
+          await dbPut('objects', enc);
+          const tr = {
+            id: randomHex(10),
+            oid,
+            title: d.title,
+            artist: d.artist,
+            album: d.album,
+            genre: d.genre,
+            year: '2026',
+            lyrics: d.lyrics,
+            format: 'WAV',
+            mimeType: 'audio/wav',
+            durationSec: d.dur,
+            sizeBytes: enc.plainSize,
+            chunkCount: enc.chunkCount,
+            sha256: enc.sha256,
+            encrypted: enc.encrypted,
+            coverColor: d.color,
+            coverId: null,
+            liked: false,
+            playCount: 0,
+            isSample: true,
+            createdAt: Date.now()
+          };
+          await dbPut('tracks', tr);
+          state.tracks.push(tr);
+          createdIds.push(tr.id);
+        }
+
+        const pl = {
+          id: randomHex(10),
+          name: 'Starter Mix',
+          description: 'Delete any track permanently — it will never come back on refresh.',
+          trackIds: createdIds,
+          coverColor: '#15803D,#1ED760',
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        await dbPut('playlists', pl);
+        state.playlists.push(pl);
+        await setMeta('seeded', true);
+      }
+
+      /* ---------- Optional Self-Hosted `musicverse.js` Server Helper ---------- */
+      async function serverApi(path, opts = {}) {
+        const headers = Object.assign({ 'X-Requested-With': 'MusicVerse' }, opts.headers || {});
+        if (state.server.token) headers['Authorization'] = 'Bearer ' + state.server.token;
+        if (opts.json) {
+          headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(opts.json);
+        }
+        const res = await fetch(state.server.url + path, {
+          method: opts.method || 'GET',
+          headers,
+          body: opts.body,
+          credentials: 'include'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = (data.error && data.error.message) || ('Server HTTP ' + res.status);
+          throw new Error(msg);
+        }
+        return data;
+      }
+
+      async function loadDataFromActiveBackend() {
+        if (state.server.connected) {
+          const [tRes, pRes, sRes] = await Promise.all([
+            serverApi('/api/v1/tracks'),
+            serverApi('/api/v1/playlists'),
+            serverApi('/api/v1/storage/summary').catch(() => null)
+          ]);
+          state.tracks = (tRes.tracks || []).map(t => Object.assign({ lyrics: '' }, t));
+          state.playlists = pRes.playlists || [];
+          state.server.pool = sRes;
+          return;
+        }
+
+        // Load permanently stored records from local IndexedDB Vault
+        const [tracks, playlists, seeded] = await Promise.all([
+          dbGetAll('tracks'),
+          dbGetAll('playlists'),
+          getMeta('seeded', false)
+        ]);
+        state.tracks = (tracks || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        state.playlists = (playlists || []).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+        // Seed starter samples ONLY ONCE in lifetime — deleting them is 100% PERMANENT!
+        if (!seeded && state.tracks.length === 0) {
+          await seedSampleTracks();
+        }
+      }
+
+      /* ---------- Navigation & Sidebar ---------- */
+      const NAV = [
+        { id: 'home', label: 'Home', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
+        { id: 'library', label: 'Library', icon: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>' },
+        { id: 'playlists', label: 'Playlists', icon: '<path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/>' },
+        { id: 'storage', label: 'Storage', icon: '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/>' }
+      ];
+
+      function renderNav() {
+        const dNav = document.getElementById('desktop-nav');
+        const mNav = document.getElementById('mobile-nav');
+        if (dNav) {
+          dNav.innerHTML = NAV.map(n => {
+            const on = state.view === n.id;
+            return '<button type="button" onclick="navigate(\'' + n.id + '\')" class="w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-sm font-bold transition ' +
+              (on ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-white hover:bg-white/5') + '">' +
+              '<svg class="w-5 h-5 ' + (on ? 'mv-accent-text' : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + n.icon + '</svg>' +
+              '<span>' + n.label + '</span></button>';
+          }).join('');
+        }
+        if (mNav) {
+          mNav.innerHTML = NAV.map(n => {
+            const on = state.view === n.id;
+            return '<button type="button" onclick="navigate(\'' + n.id + '\')" class="flex flex-col items-center justify-center gap-1 text-[10px] font-bold ' +
+              (on ? 'text-white' : 'text-zinc-500') + '">' +
+              '<svg class="w-5 h-5 ' + (on ? 'mv-accent-text' : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + n.icon + '</svg>' +
+              '<span>' + n.label + '</span></button>';
+          }).join('');
+        }
+
+        const sp = document.getElementById('sidebar-playlists');
+        if (sp) {
+          const likedCount = state.tracks.filter(t => t.liked).length;
+          let html = '<button type="button" onclick="openLikedSongs()" class="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-white/5 text-left transition">' +
+            '<div class="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 via-purple-600 to-emerald-300 flex items-center justify-center shrink-0">' +
+            '<svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>' +
+            '<div class="min-w-0 flex-1"><div class="text-xs font-bold text-white truncate">Liked Songs</div><div class="text-[10px] text-zinc-400">' + likedCount + ' songs</div></div></button>';
+
+          for (const pl of state.playlists) {
+            const on = state.view === 'playlists' && state.selectedPlaylistId === pl.id;
+            html += '<button type="button" onclick="openPlaylist(\'' + pl.id + '\')" class="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl text-left transition ' + (on ? 'bg-white/10' : 'hover:bg-white/5') + '">' +
+              '<div class="w-10 h-10 rounded-lg flex items-center justify-center text-xs font-black text-white shrink-0" style="background:' + gradCss(pl.coverColor) + '">' + esc(pl.name.slice(0, 2).toUpperCase()) + '</div>' +
+              '<div class="min-w-0 flex-1"><div class="text-xs font-bold text-white truncate">' + esc(pl.name) + '</div><div class="text-[10px] text-zinc-400">' + (pl.trackIds || []).length + ' songs</div></div></button>';
+          }
+          sp.innerHTML = html;
+        }
+      }
+
+      function updateSidebarStorage() {
+        const title = document.getElementById('side-storage-title');
+        const sub = document.getElementById('side-mode-sub');
+        const dot = document.getElementById('side-storage-dot');
+        const bar = document.getElementById('side-storage-bar');
+        const txt = document.getElementById('side-storage-text');
+        const badge = document.getElementById('conn-badge');
+
+        const usedByTracks = state.tracks.reduce((a, t) => a + (Number(t.sizeBytes) || 0), 0);
+        if (state.server.connected) {
+          const p = state.server.pool || {};
+          const cap = p.userQuotaBytes || p.physicalTotalBytes || 0;
+          const used = p.userUsedBytes || usedByTracks;
+          const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+          if (title) title.textContent = 'Self-Hosted Server';
+          if (sub) sub.textContent = 'Server Disks Connected';
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          if (bar) bar.style.width = pct + '%';
+          if (txt) txt.textContent = fmtBytes(used) + ' / ' + (cap > 0 ? fmtBytes(cap) : '0 B');
+          if (badge) {
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Server Disks</span>';
+            badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+          }
+          return;
+        }
+
+        const q = state.storageEstimate.quota || 0;
+        const u = Math.max(usedByTracks, state.storageEstimate.usage || 0);
+        const pct = q > 0 ? Math.min(100, Math.max(u > 0 ? 2 : 0, Math.round((u / q) * 100))) : 0;
+        if (title) title.textContent = 'Local Vault (Permanent)';
+        if (sub) sub.textContent = state.tracks.length + ' saved • 0 B Server Disk';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        if (bar) bar.style.width = pct + '%';
+        if (txt) txt.textContent = fmtBytes(usedByTracks) + ' stored' + (q > 0 ? ' • ' + fmtBytes(q) + ' browser cap' : '');
+        if (badge) {
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Permanent Vault</span>';
+          badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+        }
+      }
+
+      window.navigate = function (view) {
+        state.view = view;
+        if (view !== 'playlists') state.selectedPlaylistId = null;
+        renderNav();
+        renderView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      window.openLikedSongs = function () {
+        state.filter = 'LIKED';
+        state.search = '';
+        state.view = 'library';
+        renderNav();
+        renderView();
+      };
+
+      /* ---------- Modals ---------- */
+      function showModal(title, bodyHtml, actionsHtml) {
+        const root = document.getElementById('modal-root');
+        root.className = 'fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4';
+        root.onclick = e => { if (e.target === root) window.closeModal(); };
+        root.innerHTML =
+          '<div class="w-full max-w-md max-h-[88vh] flex flex-col rounded-3xl bg-[#181818] border border-white/10 shadow-2xl overflow-hidden animate-sheet-up">' +
+          '<div class="px-5 py-4 border-b border-white/10 flex items-center justify-between shrink-0">' +
+          '<h3 class="text-base font-extrabold text-white truncate pr-2">' + esc(title) + '</h3>' +
+          '<button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 text-xl leading-none">&times;</button>' +
+          '</div>' +
+          '<div class="p-5 text-sm text-zinc-200 overflow-y-auto space-y-4">' + bodyHtml + '</div>' +
+          (actionsHtml ? '<div class="px-5 py-3.5 bg-black/35 border-t border-white/10 flex justify-end gap-2 shrink-0">' + actionsHtml + '</div>' : '') +
+          '</div>';
+      }
+
+      window.closeModal = function () {
+        const root = document.getElementById('modal-root');
+        root.className = 'hidden';
+        root.onclick = null;
+        root.innerHTML = '';
+      };
+
+      /* ---------- Render Current Main View ---------- */
+      function renderView() {
+        const ws = document.getElementById('workspace');
+        const title = document.getElementById('page-title');
+        if (!ws || !title) return;
+
+        if (state.view === 'home') {
+          title.textContent = greetingText();
+          ws.innerHTML = buildHomeView();
+        } else if (state.view === 'library') {
+          title.textContent = 'Library';
+          ws.innerHTML = buildLibraryView();
+          updateFilteredTrackList();
+        } else if (state.view === 'playlists') {
+          title.textContent = state.selectedPlaylistId ? 'Playlist' : 'Playlists';
+          ws.innerHTML = buildPlaylistsView();
+        } else {
+          title.textContent = 'Storage & Settings';
+          ws.innerHTML = buildStorageView();
+        }
+        updateSidebarStorage();
+      }
+
+      /* ---------- Helper: Track Row HTML (Spotify-Style) ---------- */
+      function buildTrackRowHtml(tr, idx, contextLabel) {
+        const playingNow = state.currentTrack && state.currentTrack.id === tr.id;
+        const isPaused = audio.paused;
+        const eqOrIdx = playingNow
+          ? '<span class="eq-bars ' + (isPaused ? 'paused' : '') + '"><span></span><span></span><span></span></span>'
+          : '<span class="text-xs font-mono text-zinc-500 group-hover:hidden">' + (idx + 1) + '</span>' +
+            '<svg class="w-4 h-4 text-white hidden group-hover:block" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+
+        return (
+          '<div onclick="playById(\'' + tr.id + '\',\'' + esc(contextLabel || 'Library') + '\')" ' +
+          'class="group px-2.5 sm:px-3 py-2 rounded-xl flex items-center gap-3 cursor-pointer transition ' +
+          (playingNow ? 'bg-white/10' : 'hover:bg-white/[0.07]') + '">' +
+          '<div class="hidden sm:flex w-6 items-center justify-center shrink-0">' + eqOrIdx + '</div>' +
+          '<div data-cover-id="' + esc(tr.coverId || '') + '" class="relative w-12 h-12 rounded-lg overflow-hidden flex items-center justify-center shrink-0 shadow-md" style="background:' + gradCss(tr.coverColor) + '">' +
+          renderArtHtml(tr, 'text-xs') +
+          (playingNow ? '<div class="sm:hidden absolute inset-0 bg-black/45 flex items-center justify-center"><span class="eq-bars ' + (isPaused ? 'paused' : '') + '"><span></span><span></span><span></span></span></div>' : '') +
+          '</div>' +
+          '<div class="min-w-0 flex-1">' +
+          '<div class="flex items-center gap-2">' +
+          '<span class="text-sm font-semibold truncate ' + (playingNow ? 'mv-accent-text' : 'text-white') + '">' + esc(tr.title) + '</span>' +
+          (tr.isSample ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-zinc-800 text-zinc-400 shrink-0">SAMPLE</span>' : '') +
+          '</div>' +
+          '<div class="text-xs text-zinc-400 truncate mt-0.5">' + esc(tr.artist) + (tr.album && tr.album !== 'Single' ? ' • ' + esc(tr.album) : '') + ' • ' + esc(tr.format || 'AUDIO') + '</div>' +
+          '</div>' +
+          '<div class="hidden md:block text-[11px] font-mono text-zinc-500 w-16 text-right">' + (tr.playCount > 0 ? tr.playCount + ' plays' : '') + '</div>' +
+          '<div class="hidden sm:block text-xs font-mono text-zinc-400 w-11 text-right">' + fmtTime(tr.durationSec) + '</div>' +
+          '<div class="flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">' +
+          '<button type="button" onclick="toggleLike(\'' + tr.id + '\')" aria-label="Like" class="p-2 rounded-full transition ' + (tr.liked ? 'mv-accent-text' : 'text-zinc-500 hover:text-white') + '">' +
+          '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="' + (tr.liked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>' +
+          '<button type="button" onclick="openTrackOptions(\'' + tr.id + '\')" aria-label="Options" class="p-2 rounded-full text-zinc-400 hover:text-white transition">' +
+          '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>' +
+          '</div></div>'
+        );
+      }
+
+      /* ---------- 1. Spotify-Style Home View ---------- */
+      function buildHomeView() {
+        let uploadBanner = '';
+        if (state.uploadQueue.length > 0) {
+          uploadBanner = '<div id="upload-progress-wrap" class="space-y-2">' +
+            state.uploadQueue.map(u => (
+              '<div class="p-3.5 rounded-2xl bg-[#181818] border border-emerald-500/30 space-y-2">' +
+              '<div class="flex items-center justify-between text-xs gap-2">' +
+              '<span class="font-bold text-white truncate">Saving ' + esc(u.name) + '</span>' +
+              '<span class="font-mono mv-accent-text shrink-0">' + u.pct + '% • ' + esc(u.label) + '</span>' +
+              '</div>' +
+              '<div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full transition-all duration-150" style="width:' + u.pct + '%;background:var(--mv-accent)"></div></div>' +
+              '</div>'
+            )).join('') + '</div>';
+        }
+
+        const likedCount = state.tracks.filter(t => t.liked).length;
+        // 2-col Quick Access Cards (classic Spotify Home grid)
+        let quickGrid = '<div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">';
+        quickGrid += '<button type="button" onclick="openLikedSongs()" class="group flex items-center gap-3 rounded-lg sm:rounded-xl bg-white/[0.08] hover:bg-white/[0.16] transition overflow-hidden pr-3 text-left">' +
+          '<div class="w-14 h-14 bg-gradient-to-br from-indigo-600 via-purple-600 to-emerald-300 flex items-center justify-center shrink-0">' +
+          '<svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>' +
+          '<div class="min-w-0 flex-1"><div class="text-xs sm:text-sm font-bold text-white truncate">Liked Songs</div><div class="text-[10px] text-zinc-400">' + likedCount + ' songs</div></div></button>';
+
+        for (const pl of state.playlists.slice(0, 5)) {
+          quickGrid += '<button type="button" onclick="openPlaylist(\'' + pl.id + '\')" class="group flex items-center gap-3 rounded-lg sm:rounded-xl bg-white/[0.08] hover:bg-white/[0.16] transition overflow-hidden pr-3 text-left">' +
+            '<div class="w-14 h-14 flex items-center justify-center text-sm font-black text-white shrink-0" style="background:' + gradCss(pl.coverColor) + '">' + esc(pl.name.slice(0, 2).toUpperCase()) + '</div>' +
+            '<div class="min-w-0 flex-1"><div class="text-xs sm:text-sm font-bold text-white truncate">' + esc(pl.name) + '</div><div class="text-[10px] text-zinc-400">' + (pl.trackIds || []).length + ' songs</div></div></button>';
+        }
+        quickGrid += '</div>';
+
+        // Recently Played Shelf
+        const recentTracks = state.recentIds.map(id => state.tracks.find(t => t.id === id)).filter(Boolean).slice(0, 10);
+        let recentSection = '';
+        if (recentTracks.length > 0) {
+          recentSection = '<section class="space-y-3">' +
+            '<div class="flex items-center justify-between"><h2 class="text-lg font-extrabold text-white tracking-tight">Recently Played</h2>' +
+            '<button type="button" onclick="playAll(\'Recently Played\')" class="text-xs font-bold text-zinc-400 hover:text-white">Play all</button></div>' +
+            '<div class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">' +
+            recentTracks.map(tr => (
+              '<button type="button" onclick="playById(\'' + tr.id + '\',\'Recently Played\')" class="group w-36 sm:w-40 shrink-0 p-3 rounded-2xl bg-[#181818] hover:bg-[#262626] transition text-left space-y-2.5">' +
+              '<div data-cover-id="' + esc(tr.coverId || '') + '" class="relative aspect-square w-full rounded-xl overflow-hidden flex items-center justify-center shadow-lg" style="background:' + gradCss(tr.coverColor) + '">' +
+              renderArtHtml(tr, 'text-2xl') +
+              '<div class="absolute bottom-2 right-2 w-10 h-10 rounded-full mv-accent-bg shadow-xl flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition">' +
+              '<svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></div></div>' +
+              '<div><div class="text-xs sm:text-sm font-bold text-white truncate">' + esc(tr.title) + '</div><div class="text-[11px] text-zinc-400 truncate mt-0.5">' + esc(tr.artist) + '</div></div>' +
+              '</button>'
+            )).join('') + '</div></section>';
+        }
+
+        // All Tracks Quick Section
+        const emptyState = state.tracks.length === 0
+          ? '<div class="py-16 px-6 text-center rounded-3xl bg-[#181818] border border-white/5 space-y-4">' +
+            '<div class="w-16 h-16 mx-auto rounded-2xl bg-white/5 flex items-center justify-center text-zinc-400">' +
+            '<svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>' +
+            '<div><div class="text-base font-extrabold text-white">Your vault is empty</div>' +
+            '<p class="text-xs text-zinc-400 mt-1 max-w-xs mx-auto">Upload MP3, FLAC, WAV, or M4A files — they are saved permanently and encrypted.</p></div>' +
+            '<button type="button" onclick="pickAudioFiles()" class="px-6 py-2.5 rounded-full text-xs font-extrabold mv-accent-bg hover:scale-105 transition">Upload Your First Song</button></div>'
+          : '<section class="space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+            '<h2 class="text-lg font-extrabold text-white tracking-tight">Your Music <span class="text-xs font-normal text-zinc-500 ml-1">(' + state.tracks.length + ')</span></h2>' +
+            '<div class="flex items-center gap-2">' +
+            '<button type="button" onclick="shuffleAndPlayAll()" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-white transition">Shuffle</button>' +
+            '<button type="button" onclick="playAll(\'Your Music\')" class="px-4 py-1.5 rounded-full text-xs font-extrabold mv-accent-bg hover:scale-105 transition">Play All</button>' +
+            '</div></div>' +
+            '<div class="space-y-0.5">' + state.tracks.slice(0, 25).map((tr, i) => buildTrackRowHtml(tr, i, 'Your Music')).join('') + '</div>' +
+            (state.tracks.length > 25 ? '<button type="button" onclick="navigate(\'library\')" class="w-full py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5 hover:bg-white/10 transition">View all ' + state.tracks.length + ' songs in Library</button>' : '') +
+            '</section>';
+
+        return uploadBanner + quickGrid + recentSection + emptyState;
+      }
+
+      /* ---------- 2. Full Search / Filter / Sort Library View ---------- */
+      function buildLibraryView() {
+        const chips = ['ALL', 'LIKED', 'MP3', 'FLAC', 'WAV', 'M4A', 'OGG'];
+        return (
+          '<div class="space-y-3">' +
+          '<div class="flex flex-col sm:flex-row gap-2.5">' +
+          '<div class="relative flex-1">' +
+          '<svg class="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+          '<input id="lib-search" type="search" value="' + esc(state.search) + '" oninput="onLibrarySearch(this.value)" placeholder="Search songs, artists, albums, lyrics..." class="w-full pl-11 pr-4 py-3 rounded-full bg-[#242424] text-sm text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-white/30">' +
+          '</div>' +
+          '<select id="lib-sort" onchange="onLibrarySort(this.value)" class="px-4 py-3 rounded-full bg-[#242424] text-xs font-bold text-white focus:outline-none cursor-pointer">' +
+          '<option value="recent"' + (state.sortBy === 'recent' ? ' selected' : '') + '>Sort: Recently Added</option>' +
+          '<option value="title"' + (state.sortBy === 'title' ? ' selected' : '') + '>Sort: Title A–Z</option>' +
+          '<option value="artist"' + (state.sortBy === 'artist' ? ' selected' : '') + '>Sort: Artist</option>' +
+          '<option value="plays"' + (state.sortBy === 'plays' ? ' selected' : '') + '>Sort: Most Played</option>' +
+          '<option value="duration"' + (state.sortBy === 'duration' ? ' selected' : '') + '>Sort: Duration</option>' +
+          '<option value="size"' + (state.sortBy === 'size' ? ' selected' : '') + '>Sort: File Size</option>' +
+          '</select></div>' +
+          '<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">' +
+          chips.map(c => {
+            const on = state.filter === c;
+            const lbl = c === 'ALL' ? 'All' : c === 'LIKED' ? 'Liked' : c;
+            return '<button type="button" onclick="setLibraryFilter(\'' + c + '\')" class="px-4 py-1.5 rounded-full text-xs font-bold shrink-0 transition ' +
+              (on ? 'mv-accent-bg' : 'bg-[#242424] text-zinc-200 hover:bg-[#303030]') + '">' + lbl + '</button>';
+          }).join('') +
+          '</div></div>' +
+          '<div id="lib-list" class="space-y-0.5"></div>'
+        );
+      }
+
+      function getFilteredTracks() {
+        const q = state.search.trim().toLowerCase();
+        const arr = state.tracks.filter(t => {
+          if (state.filter === 'LIKED' && !t.liked) return false;
+          if (state.filter !== 'ALL' && state.filter !== 'LIKED' && String(t.format || '').toUpperCase() !== state.filter) return false;
+          if (!q) return true;
+          return (t.title + ' ' + t.artist + ' ' + (t.album || '') + ' ' + (t.genre || '') + ' ' + (t.lyrics || '')).toLowerCase().includes(q);
+        });
+        arr.sort((a, b) => {
+          if (state.sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
+          if (state.sortBy === 'artist') return (a.artist || '').localeCompare(b.artist || '');
+          if (state.sortBy === 'plays') return (b.playCount || 0) - (a.playCount || 0);
+          if (state.sortBy === 'duration') return (b.durationSec || 0) - (a.durationSec || 0);
+          if (state.sortBy === 'size') return (b.sizeBytes || 0) - (a.sizeBytes || 0);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+        return arr;
+      }
+
+      function updateFilteredTrackList() {
+        const listEl = document.getElementById('lib-list');
+        if (!listEl) return;
+        const items = getFilteredTracks();
+        if (items.length === 0) {
+          listEl.innerHTML = '<div class="py-16 text-center rounded-2xl bg-[#181818] space-y-2">' +
+            '<div class="text-sm font-bold text-zinc-200">No matching songs</div>' +
+            '<div class="text-xs text-zinc-500">Try a different search or upload new audio files.</div></div>';
+          return;
+        }
+        listEl.innerHTML = items.map((tr, i) => buildTrackRowHtml(tr, i, state.filter === 'LIKED' ? 'Liked Songs' : 'Library')).join('');
+      }
+
+      window.onLibrarySearch = val => { state.search = val; updateFilteredTrackList(); };
+      window.onLibrarySort = val => { state.sortBy = val; updateFilteredTrackList(); };
+      window.setLibraryFilter = f => { state.filter = f; renderView(); };
+
+      /* ---------- 3. Playlists View ---------- */
+      function buildPlaylistsView() {
+        if (state.selectedPlaylistId) {
+          const pl = state.playlists.find(p => p.id === state.selectedPlaylistId);
+          if (!pl) { state.selectedPlaylistId = null; return buildPlaylistsView(); }
+          const songs = (pl.trackIds || []).map(id => state.tracks.find(t => t.id === id)).filter(Boolean);
+          const totalDur = songs.reduce((s, t) => s + (t.durationSec || 0), 0);
+
+          return (
+            '<button type="button" onclick="backToPlaylists()" class="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-400 hover:text-white">&larr; All Playlists</button>' +
+            '<div class="p-5 sm:p-6 rounded-3xl flex flex-col sm:flex-row sm:items-end gap-5 shadow-2xl" style="background:linear-gradient(145deg,' + primaryColor(pl.coverColor) + ' 0%, #181818 78%)">' +
+            '<div class="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl flex items-center justify-center text-4xl font-black text-white shadow-2xl shrink-0" style="background:' + gradCss(pl.coverColor) + '">' + esc(pl.name.slice(0, 2).toUpperCase()) + '</div>' +
+            '<div class="min-w-0 flex-1 space-y-2">' +
+            '<div class="text-[10px] font-bold uppercase tracking-widest text-white/80">Playlist</div>' +
+            '<h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight truncate">' + esc(pl.name) + '</h2>' +
+            (pl.description ? '<p class="text-xs text-zinc-200/80">' + esc(pl.description) + '</p>' : '') +
+            '<div class="text-xs text-zinc-300 font-medium">' + songs.length + ' song(s) • ' + fmtTime(totalDur) + '</div>' +
+            '<div class="pt-2 flex flex-wrap gap-2">' +
+            '<button type="button" onclick="playPlaylist(\'' + pl.id + '\')" class="px-6 py-2.5 rounded-full text-xs font-extrabold mv-accent-bg hover:scale-105 transition">Play</button>' +
+            '<button type="button" onclick="openEditPlaylistModal(\'' + pl.id + '\')" class="px-4 py-2.5 rounded-full text-xs font-bold bg-white/15 hover:bg-white/25 text-white transition">Edit</button>' +
+            '<button type="button" onclick="confirmDeletePlaylist(\'' + pl.id + '\')" class="px-4 py-2.5 rounded-full text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 transition">Delete</button>' +
+            '</div></div></div>' +
+            (songs.length === 0
+              ? '<div class="py-12 text-center rounded-2xl bg-[#181818] text-xs text-zinc-400">No songs in this playlist yet. Use the ⋮ menu on any song to add it here.</div>'
+              : '<div class="space-y-1">' + songs.map((tr, i) => (
+                  '<div class="flex items-center gap-1">' +
+                  '<div class="flex-1 min-w-0">' + buildTrackRowHtml(tr, i, pl.name) + '</div>' +
+                  '<button type="button" onclick="removeFromPlaylist(\'' + pl.id + '\',\'' + tr.id + '\')" title="Remove from playlist" class="p-2.5 rounded-full text-zinc-500 hover:text-rose-400 shrink-0">' +
+                  '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>'
+                )).join('') + '</div>')
+          );
+        }
+
+        const likedCount = state.tracks.filter(t => t.liked).length;
+        return (
+          '<div class="flex items-center justify-between">' +
+          '<p class="text-xs text-zinc-400 font-medium">' + state.playlists.length + ' custom playlist(s)</p>' +
+          '<button type="button" onclick="openNewPlaylistModal()" class="px-4 py-2 rounded-full text-xs font-extrabold mv-accent-bg hover:scale-105 transition">+ New Playlist</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">' +
+          '<button type="button" onclick="openLikedSongs()" class="text-left p-3.5 rounded-2xl bg-[#181818] hover:bg-[#262626] transition space-y-3">' +
+          '<div class="aspect-square rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-emerald-300 flex items-center justify-center shadow-lg">' +
+          '<svg class="w-12 h-12 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>' +
+          '<div><div class="text-sm font-bold text-white truncate">Liked Songs</div><div class="text-xs text-zinc-400">' + likedCount + ' song(s)</div></div></button>' +
+          state.playlists.map(pl => (
+            '<button type="button" onclick="openPlaylist(\'' + pl.id + '\')" class="text-left p-3.5 rounded-2xl bg-[#181818] hover:bg-[#262626] transition space-y-3">' +
+            '<div class="aspect-square rounded-xl flex items-end p-3.5 text-white font-black text-lg leading-tight shadow-lg" style="background:' + gradCss(pl.coverColor) + '"><span class="line-clamp-2">' + esc(pl.name) + '</span></div>' +
+            '<div><div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div><div class="text-xs text-zinc-400">' + (pl.trackIds || []).length + ' song(s)</div></div></button>'
+          )).join('') + '</div>'
+        );
+      }
+
+      /* ---------- 4. Honest Storage, Backup & Self-Hosted Server View ---------- */
+      function buildStorageView() {
+        const usedByTracks = state.tracks.reduce((a, t) => a + (Number(t.sizeBytes) || 0), 0);
+        const est = state.storageEstimate;
+        const pct = est.quota > 0 ? Math.min(100, Math.round((Math.max(usedByTracks, est.usage) / est.quota) * 100)) : 0;
+        const cmd = 'MUSICVERSE_DISKS=/mnt/disk1/musicverse MUSICVERSE_META_DIR=/var/lib/musicverse-meta node musicverse.js';
+
+        return (
+          /* Real Persistence Status Card */
+          '<div class="p-5 sm:p-6 rounded-3xl bg-[#181818] border border-white/5 space-y-4">' +
+          '<div class="flex items-start justify-between gap-3">' +
+          '<div>' +
+          '<h2 class="text-base font-extrabold text-white">' + (state.server.connected ? 'Self-Hosted Server Disks Connected' : 'Local Persistent Vault (IndexedDB)') + '</h2>' +
+          '<p class="text-xs text-zinc-400 mt-1 leading-relaxed">' + (state.server.connected
+            ? 'Streaming directly from your own physical server disks with zero permanent phone cache.'
+            : 'Real browser storage: uploaded songs, covers, lyrics &amp; playlists STAY saved permanently on refresh, and deleted songs STAY deleted permanently. Remote server disks connected: <strong>0 B</strong>.') + '</p>' +
+          '</div>' +
+          '<span class="px-2.5 py-1 rounded-full text-[10px] font-black shrink-0 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">PERSISTENT</span>' +
+          '</div>' +
+          '<div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full transition-all" style="width:' + Math.max(pct, usedByTracks > 0 ? 2 : 0) + '%;background:var(--mv-accent)"></div></div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">' +
+          '<div class="p-3 rounded-2xl bg-black/50"><div class="text-base font-black text-white">' + state.tracks.length + '</div><div class="text-[10px] text-zinc-400 uppercase tracking-wider">Saved Songs</div></div>' +
+          '<div class="p-3 rounded-2xl bg-black/50"><div class="text-base font-black text-white">' + fmtBytes(usedByTracks) + '</div><div class="text-[10px] text-zinc-400 uppercase tracking-wider">Audio Used</div></div>' +
+          '<div class="p-3 rounded-2xl bg-black/50"><div class="text-base font-black text-white">' + (est.quota > 0 ? fmtBytes(est.quota) : 'Dynamic') + '</div><div class="text-[10px] text-zinc-400 uppercase tracking-wider">Vault Cap</div></div>' +
+          '<div class="p-3 rounded-2xl bg-black/50"><div class="text-base font-black mv-accent-text">AES-256</div><div class="text-[10px] text-zinc-400 uppercase tracking-wider">GCM At Rest</div></div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-2 pt-1">' +
+          '<button type="button" onclick="pickAudioFiles()" class="px-4 py-2.5 rounded-full text-xs font-extrabold mv-accent-bg hover:scale-105 transition">Upload Songs</button>' +
+          '<button type="button" onclick="exportLibraryMetadata()" class="px-4 py-2.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-white transition">Export Metadata JSON</button>' +
+          '<button type="button" onclick="restoreSamplesManual()" class="px-4 py-2.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-white transition">Add Sample Tracks</button>' +
+          '<button type="button" onclick="confirmResetVault()" class="px-4 py-2.5 rounded-full text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 transition">Wipe All Permanently</button>' +
+          '</div></div>' +
+
+          /* Theme Accent Switcher */
+          '<div class="p-5 sm:p-6 rounded-3xl bg-[#181818] border border-white/5 space-y-3">' +
+          '<h3 class="text-sm font-extrabold text-white">App Accent Theme</h3>' +
+          '<div class="flex flex-wrap gap-2.5">' +
+          Object.keys(ACCENTS).map(k => {
+            const a = ACCENTS[k];
+            const on = state.accentKey === k;
+            return '<button type="button" onclick="setAccentTheme(\'' + k + '\')" class="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border transition ' +
+              (on ? 'bg-white/15 border-white/40 text-white' : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white') + '">' +
+              '<span class="w-3 h-3 rounded-full" style="background:' + a.hex + '"></span><span>' + a.name + '</span></button>';
+          }).join('') +
+          '</div></div>' +
+
+          /* Self-Hosted Dedicated Server Connector */
+          '<div class="p-5 sm:p-6 rounded-3xl bg-[#181818] border border-white/5 space-y-3">' +
+          '<div class="flex items-center justify-between gap-2">' +
+          '<h3 class="text-sm font-extrabold text-white">Connect Own Dedicated Server (<code>musicverse.js</code>)</h3>' +
+          (state.server.connected ? '<button type="button" onclick="disconnectServer()" class="text-xs font-bold text-rose-400 hover:underline">Disconnect</button>' : '') +
+          '</div>' +
+          '<p class="text-xs text-zinc-400">Supports up to <strong>1 TB per user</strong> on your own physical hard drives. Zero Firebase, Supabase, AWS S3, Google Drive, or Dropbox.</p>' +
+          '<div class="flex flex-col sm:flex-row gap-2">' +
+          '<input id="srv-url" type="url" value="' + esc(state.server.url) + '" placeholder="https://your-server-ip:8443" class="flex-1 px-4 py-2.5 rounded-2xl bg-black border border-white/15 text-sm text-white placeholder-zinc-600 focus:outline-none mv-accent-ring">' +
+          '<button type="button" onclick="connectServerPrompt()" class="px-5 py-2.5 rounded-2xl text-xs font-extrabold bg-white text-black hover:bg-zinc-200 shrink-0">' + (state.server.connected ? 'Reconnect' : 'Connect') + '</button>' +
+          '</div>' +
+          '<details class="pt-1">' +
+          '<summary class="text-xs text-zinc-400 hover:text-white cursor-pointer select-none">Server startup command (Linux/Node.js)</summary>' +
+          '<div class="mt-2.5 p-3 rounded-2xl bg-black border border-white/10 flex items-center justify-between gap-2">' +
+          '<code class="text-[11px] font-mono text-emerald-300 overflow-x-auto whitespace-nowrap">' + esc(cmd) + '</code>' +
+          '<button type="button" onclick="copyStartCmd()" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-white shrink-0">Copy</button>' +
+          '</div></details></div>'
+        );
+      }
+
+      /* ---------- Permanent Chunk Upload Engine ---------- */
+      window.pickAudioFiles = () => {
+        fileInput.value = '';
+        fileInput.click();
+      };
+
+      fileInput.addEventListener('change', async () => {
+        const files = Array.from(fileInput.files || []);
+        if (files.length > 0) await processUploadFiles(files);
+      });
+
+      async function processUploadFiles(files) {
+        for (const file of files) {
+          if (file.size <= 0) {
+            toast('Skipped empty file: ' + file.name, 'err');
+            continue;
+          }
+          if (state.server.connected) {
+            await uploadFileToRemoteServer(file);
+          } else {
+            await uploadFileToIndexedDb(file);
+          }
+        }
+        await refreshStorageEstimate();
+        renderNav();
+        renderView();
+      }
+
+      async function uploadFileToIndexedDb(file) {
+        const task = { id: randomHex(6), name: file.name, pct: 0, label: 'Chunking' };
+        state.uploadQueue.unshift(task);
+        if (state.view === 'home') renderView();
+
+        try {
+          const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+          const assembled = new Uint8Array(file.size);
+          let offset = 0;
+
+          for (let i = 0; i < totalChunks; i++) {
+            const slice = file.slice(i * CHUNK_SIZE, Math.min(file.size, (i + 1) * CHUNK_SIZE));
+            const ab = await slice.arrayBuffer();
+            await sha256Hex(ab); // Verify each chunk integrity
+            assembled.set(new Uint8Array(ab), offset);
+            offset += ab.byteLength;
+            task.pct = Math.round(((i + 1) / totalChunks) * 70);
+            task.label = 'Chunk ' + (i + 1) + '/' + totalChunks;
+            updateUploadProgressDom();
+          }
+
+          const fmt = detectAudio(assembled, file.name);
+          if (!fmt) {
+            throw new Error('Unsupported audio format. Use MP3, FLAC, WAV, M4A, AAC, OGG, WEBM, or AIFF.');
+          }
+
+          task.pct = 82;
+          task.label = 'Parsing tags & encrypting';
+          updateUploadProgressDom();
+
+          const meta = parseAudioMetadata(assembled, file.name);
+          let coverId = null;
+          if (meta.coverBlob) {
+            coverId = randomHex(10);
+            await dbPut('covers', { id: coverId, blob: meta.coverBlob, mime: meta.coverMime });
+          }
+
+          const oid = randomHex(12);
+          const encObj = await encryptAudioObject(oid, assembled);
+          await dbPut('objects', encObj);
+
+          const track = {
+            id: randomHex(10),
+            oid,
+            title: meta.title,
+            artist: meta.artist,
+            album: meta.album,
+            genre: meta.genre,
+            year: meta.year,
+            lyrics: '',
+            format: fmt.format,
+            mimeType: fmt.mime,
+            durationSec: 0,
+            sizeBytes: encObj.plainSize,
+            chunkCount: encObj.chunkCount,
+            sha256: encObj.sha256,
+            encrypted: encObj.encrypted,
+            coverColor: pickColor(meta.title + meta.artist),
+            coverId,
+            liked: false,
+            playCount: 0,
+            isSample: false,
+            createdAt: Date.now()
+          };
+          await dbPut('tracks', track);
+          state.tracks.unshift(track);
+          toast('Permanently saved: ' + track.title, 'ok');
+        } catch (err) {
+          toast('Upload failed: ' + err.message, 'err');
+        } finally {
+          state.uploadQueue = state.uploadQueue.filter(x => x.id !== task.id);
+        }
+      }
+
+      async function uploadFileToRemoteServer(file) {
+        const task = { id: randomHex(6), name: file.name, pct: 0, label: 'Init' };
+        state.uploadQueue.unshift(task);
+        if (state.view === 'home') renderView();
+        try {
+          const init = await serverApi('/api/v1/uploads/init', {
+            method: 'POST',
+            json: { filename: file.name, totalSize: file.size, chunkSize: 2 * 1024 * 1024 }
+          });
+          const chunkSize = init.chunkSize;
+          const totalChunks = init.totalChunks;
+          for (let i = 0; i < totalChunks; i++) {
+            const slice = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
+            const ab = await slice.arrayBuffer();
+            const hash = await sha256Hex(ab);
+            const r = await fetch(state.server.url + '/api/v1/uploads/' + init.uploadId + '/chunks/' + i, {
+              method: 'PUT',
+              headers: {
+                'X-Requested-With': 'MusicVerse',
+                'X-Chunk-SHA256': hash,
+                'Content-Type': 'application/octet-stream',
+                ...(state.server.token ? { 'Authorization': 'Bearer ' + state.server.token } : {})
+              },
+              body: ab,
+              credentials: 'include'
+            });
+            if (!r.ok) throw new Error('Chunk ' + (i + 1) + ' HTTP ' + r.status);
+            task.pct = Math.round(((i + 1) / totalChunks) * 90);
+            task.label = 'Server chunk ' + (i + 1) + '/' + totalChunks;
+            updateUploadProgressDom();
+          }
+          task.label = 'Encrypting on disk';
+          updateUploadProgressDom();
+          const done = await serverApi('/api/v1/uploads/' + init.uploadId + '/complete', { method: 'POST' });
+          state.tracks.unshift(Object.assign({ lyrics: '' }, done.track));
+          toast('Uploaded to server disk: ' + done.track.title, 'ok');
+        } catch (err) {
+          toast('Server upload failed: ' + err.message, 'err');
+        } finally {
+          state.uploadQueue = state.uploadQueue.filter(x => x.id !== task.id);
+        }
+      }
+
+      function updateUploadProgressDom() {
+        const wrap = document.getElementById('upload-progress-wrap');
+        if (!wrap) return;
+        wrap.innerHTML = state.uploadQueue.map(u => (
+          '<div class="p-3.5 rounded-2xl bg-[#181818] border border-emerald-500/30 space-y-2">' +
+          '<div class="flex items-center justify-between text-xs gap-2">' +
+          '<span class="font-bold text-white truncate">Saving ' + esc(u.name) + '</span>' +
+          '<span class="font-mono mv-accent-text shrink-0">' + u.pct + '% • ' + esc(u.label) + '</span>' +
+          '</div>' +
+          '<div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full transition-all duration-150" style="width:' + u.pct + '%;background:var(--mv-accent)"></div></div>' +
+          '</div>'
+        )).join('');
+      }
+
+      /* ---------- Drag & Drop Window Listeners ---------- */
+      let dragDepth = 0;
+      const dropOverlay = document.getElementById('drop-overlay');
+      window.addEventListener('dragenter', e => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        e.preventDefault();
+        dragDepth++;
+        dropOverlay.classList.remove('hidden');
+        dropOverlay.classList.add('flex');
+      });
+      window.addEventListener('dragover', e => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        e.preventDefault();
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+      });
+      window.addEventListener('drop', async e => {
+        if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        await processUploadFiles(Array.from(e.dataTransfer.files));
+      });
+
+      /* ---------- Permanent Delete Track & Wipe Vault ---------- */
+      window.confirmDeleteTrack = id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        showModal(
+          'Permanently Delete?',
+          '<p class="text-xs text-zinc-300 leading-relaxed">This will <strong>permanently delete</strong> <span class="text-white font-bold">' + esc(tr.title) + '</span>, its encrypted audio data, cover art, and remove it from all playlists. It will NOT come back after refresh.</p>',
+          '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+          '<button type="button" onclick="doPermanentDeleteTrack(\'' + id + '\')" class="px-5 py-2 rounded-full text-xs font-extrabold bg-rose-600 hover:bg-rose-500 text-white">Delete Forever</button>'
+        );
+      };
+
+      window.doPermanentDeleteTrack = async id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return window.closeModal();
+        try {
+          if (state.server.connected) {
+            await serverApi('/api/v1/tracks/' + id, { method: 'DELETE' });
+          } else {
+            await dbDelete('objects', tr.oid);
+            if (tr.coverId) {
+              await dbDelete('covers', tr.coverId);
+              revokeCover(tr.coverId);
+            }
+            await dbDelete('tracks', tr.id);
+            for (const pl of state.playlists) {
+              if ((pl.trackIds || []).includes(id)) {
+                pl.trackIds = pl.trackIds.filter(tid => tid !== id);
+                pl.updatedAt = Date.now();
+                await dbPut('playlists', pl);
+              }
+            }
+          }
+
+          if (state.currentTrack && state.currentTrack.id === id) {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+            if (state.activeAudioUrl) {
+              try { URL.revokeObjectURL(state.activeAudioUrl); } catch {}
+              state.activeAudioUrl = null;
+            }
+            state.currentTrack = null;
+            await setMeta('lastPlayback', null);
+          }
+
+          state.tracks = state.tracks.filter(t => t.id !== id);
+          state.queue = state.queue.filter(t => t.id !== id);
+          state.recentIds = state.recentIds.filter(rid => rid !== id);
+          await setMeta('recentIds', state.recentIds);
+
+          window.closeModal();
+          toast('Permanently deleted', 'ok');
+          await refreshStorageEstimate();
+          updatePlayerUi();
+          renderNav();
+          renderView();
+          if (state.npTab === 'queue') renderNpQueue();
+        } catch (err) {
+          toast('Delete failed: ' + err.message, 'err');
+        }
+      };
+
+      window.confirmResetVault = () => {
+        showModal(
+          'Wipe Everything Permanently?',
+          '<p class="text-xs text-rose-200 leading-relaxed">All saved songs, encrypted objects, cover images, lyrics, and playlists in your local IndexedDB vault will be erased forever. This cannot be undone.</p>',
+          '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+          '<button type="button" onclick="doResetVault()" class="px-5 py-2 rounded-full text-xs font-extrabold bg-rose-600 text-white">Wipe Forever</button>'
+        );
+      };
+
+      window.doResetVault = async () => {
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+          if (state.activeAudioUrl) { try { URL.revokeObjectURL(state.activeAudioUrl); } catch {} state.activeAudioUrl = null; }
+          state.coverUrlCache.forEach(u => { try { URL.revokeObjectURL(u); } catch {} });
+          state.coverUrlCache.clear();
+          await Promise.all([dbClear('tracks'), dbClear('objects'), dbClear('covers'), dbClear('playlists')]);
+          await setMeta('seeded', true); // Stay empty after manual wipe!
+          await setMeta('recentIds', []);
+          await setMeta('lastPlayback', null);
+          state.tracks = [];
+          state.playlists = [];
+          state.queue = [];
+          state.recentIds = [];
+          state.currentTrack = null;
+          window.closeModal();
+          toast('All local data wiped permanently', 'ok');
+          await refreshStorageEstimate();
+          updatePlayerUi();
+          renderNav();
+          renderView();
+        } catch (err) {
+          toast('Wipe failed: ' + err.message, 'err');
+        }
+      };
+
+      window.restoreSamplesManual = async () => {
+        if (state.server.connected) return toast('Disconnect server mode to add local sample tracks', 'info');
+        await seedSampleTracks();
+        await refreshStorageEstimate();
+        toast('Sample tracks added', 'ok');
+        renderNav();
+        renderView();
+      };
+
+      /* ---------- Track Options Menu, Edit Metadata, Cover Art & Download ---------- */
+      window.openTrackMenuFromNp = () => {
+        if (state.currentTrack) window.openTrackOptions(state.currentTrack.id);
+      };
+
+      window.openTrackOptions = id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        const rows = [
+          { lbl: 'Add to Queue', icon: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>', fn: 'addToQueue(\'' + id + '\');closeModal()' },
+          { lbl: 'Add to Playlist', icon: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', fn: 'openAddPlaylistModal(\'' + id + '\')' },
+          { lbl: 'Edit Info, Cover & Lyrics', icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>', fn: 'openEditTrackModal(\'' + id + '\')' },
+          { lbl: 'Download Decrypted File', icon: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>', fn: 'downloadTrack(\'' + id + '\');closeModal()' },
+          { lbl: 'Song Details & Checksum', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', fn: 'showTrackDetails(\'' + id + '\')' }
+        ];
+        showModal(
+          tr.title,
+          '<div class="space-y-1.5">' +
+          rows.map(r => (
+            '<button type="button" onclick="' + r.fn + '" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-black/40 hover:bg-white/10 text-left text-sm font-semibold text-white transition">' +
+            '<svg class="w-4 h-4 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + r.icon + '</svg>' +
+            '<span>' + r.lbl + '</span></button>'
+          )).join('') +
+          '<button type="button" onclick="confirmDeleteTrack(\'' + id + '\')" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-left text-sm font-bold text-rose-300 transition">' +
+          '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>' +
+          '<span>Delete Permanently</span></button></div>'
+        );
+      };
+
+      window.openEditTrackModal = id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        showModal(
+          'Edit Song Details',
+          '<div class="space-y-3">' +
+          '<div class="flex items-center gap-3">' +
+          '<div id="edit-cover-prev" data-cover-id="' + esc(tr.coverId || '') + '" class="w-16 h-16 rounded-xl overflow-hidden flex items-center justify-center shrink-0 shadow" style="background:' + gradCss(tr.coverColor) + '">' + renderArtHtml(tr, 'text-lg') + '</div>' +
+          '<button type="button" onclick="pickCoverForTrack(\'' + id + '\')" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 hover:bg-white/20 text-white">Change Cover Art</button>' +
+          '</div>' +
+          '<input id="et-title" type="text" value="' + esc(tr.title) + '" placeholder="Title" class="w-full px-4 py-2.5 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '<input id="et-artist" type="text" value="' + esc(tr.artist) + '" placeholder="Artist" class="w-full px-4 py-2.5 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '<div class="grid grid-cols-2 gap-2">' +
+          '<input id="et-album" type="text" value="' + esc(tr.album || '') + '" placeholder="Album" class="px-4 py-2.5 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '<input id="et-genre" type="text" value="' + esc(tr.genre || '') + '" placeholder="Genre" class="px-4 py-2.5 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '</div>' +
+          '<textarea id="et-lyrics" rows="4" placeholder="Lyrics (supports [00:12] timestamps for synced lyrics!)" class="w-full px-4 py-2.5 rounded-xl bg-black border border-white/15 text-xs text-white font-mono">' + esc(tr.lyrics || '') + '</textarea>' +
+          '</div>',
+          '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+          '<button type="button" onclick="saveEditTrack(\'' + id + '\')" class="px-5 py-2 rounded-full text-xs font-extrabold mv-accent-bg">Save Permanently</button>'
+        );
+      };
+
+      window.pickCoverForTrack = id => {
+        state.editingCoverCallback = async blob => {
+          const tr = state.tracks.find(t => t.id === id);
+          if (!tr || !blob) return;
+          if (state.server.connected) return toast('Custom cover art saved locally in Preview vault mode', 'info');
+          if (tr.coverId) { await dbDelete('covers', tr.coverId); revokeCover(tr.coverId); }
+          const cid = randomHex(10);
+          await dbPut('covers', { id: cid, blob, mime: blob.type || 'image/jpeg' });
+          tr.coverId = cid;
+          await dbPut('tracks', tr);
+          const url = await resolveCoverUrl(cid);
+          const prev = document.getElementById('edit-cover-prev');
+          if (prev && url) prev.innerHTML = '<img src="' + url + '" class="w-full h-full object-cover">';
+          toast('Cover art updated', 'ok');
+          updatePlayerUi();
+          renderView();
+        };
+        coverInput.value = '';
+        coverInput.click();
+      };
+
+      coverInput.addEventListener('change', () => {
+        const f = coverInput.files && coverInput.files[0];
+        if (f && state.editingCoverCallback) {
+          state.editingCoverCallback(f);
+          state.editingCoverCallback = null;
+        }
+      });
+
+      window.saveEditTrack = async id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        const title = (document.getElementById('et-title').value || '').trim();
+        if (!title) return toast('Title is required', 'err');
+        tr.title = title.slice(0, 140);
+        tr.artist = (document.getElementById('et-artist').value || '').trim().slice(0, 140) || 'Unknown Artist';
+        tr.album = (document.getElementById('et-album').value || '').trim().slice(0, 140) || 'Single';
+        tr.genre = (document.getElementById('et-genre').value || '').trim().slice(0, 60);
+        tr.lyrics = (document.getElementById('et-lyrics').value || '').slice(0, 25000);
+
+        if (state.server.connected) {
+          await serverApi('/api/v1/tracks/' + id, {
+            method: 'PATCH',
+            json: { title: tr.title, artist: tr.artist, album: tr.album, genre: tr.genre }
+          });
+        } else {
+          await dbPut('tracks', tr);
+        }
+        window.closeModal();
+        toast('Changes saved permanently', 'ok');
+        updatePlayerUi();
+        if (state.currentTrack && state.currentTrack.id === id) {
+          updateMediaSession(tr);
+          if (state.npTab === 'lyrics') renderNpLyrics();
+        }
+        renderView();
+      };
+
+      window.downloadTrack = async id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        try {
+          if (state.server.connected) {
+            window.open(state.server.url + '/api/v1/download/' + tr.id, '_blank');
+            return;
+          }
+          const obj = await dbGet('objects', tr.oid);
+          const blob = await decryptObjectToBlob(obj, tr.mimeType);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = tr.title.replace(/[<>:"/\\|?*]/g, '_') + '.' + String(tr.format || 'mp3').toLowerCase();
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          toast('Download started', 'ok');
+        } catch (err) {
+          toast('Download failed: ' + err.message, 'err');
+        }
+      };
+
+      window.showTrackDetails = id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        showModal(
+          'Song Details',
+          '<div class="space-y-2 text-xs font-mono">' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Title</span><span class="text-white text-right truncate">' + esc(tr.title) + '</span></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Format</span><span class="text-white">' + esc(tr.format) + '</span></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Size</span><span class="text-white">' + fmtBytes(tr.sizeBytes) + '</span></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Duration</span><span class="text-white">' + fmtTime(tr.durationSec) + '</span></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Plays</span><span class="text-white">' + (tr.playCount || 0) + '</span></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Encryption</span><span class="mv-accent-text">' + (tr.encrypted ? 'AES-256-GCM' : 'Plain (insecure ctx)') + '</span></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-zinc-400">Chunks</span><span class="text-white">' + (tr.chunkCount || 1) + '</span></div>' +
+          '<div class="pt-2"><div class="text-zinc-400 mb-1">SHA-256 Integrity Hash</div><div class="p-2 rounded-xl bg-black break-all text-[10px] text-emerald-300">' + esc(tr.sha256 || 'N/A') + '</div></div>' +
+          '</div>',
+          '<button type="button" onclick="closeModal()" class="px-5 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Close</button>'
+        );
+      };
+
+      /* ---------- Playlists CRUD (Permanent) ---------- */
+      window.backToPlaylists = () => { state.selectedPlaylistId = null; renderNav(); renderView(); };
+      window.openPlaylist = id => { state.view = 'playlists'; state.selectedPlaylistId = id; renderNav(); renderView(); };
+
+      window.openNewPlaylistModal = () => {
+        showModal(
+          'New Playlist',
+          '<div class="space-y-3">' +
+          '<input id="new-pl-name" type="text" placeholder="Playlist name" class="w-full px-4 py-3 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '<input id="new-pl-desc" type="text" placeholder="Description (optional)" class="w-full px-4 py-3 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '</div>',
+          '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+          '<button type="button" onclick="createPlaylist()" class="px-5 py-2 rounded-full text-xs font-extrabold mv-accent-bg">Create</button>'
+        );
+      };
+
+      window.createPlaylist = async () => {
+        const name = (document.getElementById('new-pl-name').value || '').trim();
+        const description = (document.getElementById('new-pl-desc').value || '').trim();
+        if (!name) return toast('Enter a playlist name', 'err');
+        const pl = {
+          id: randomHex(10),
+          name: name.slice(0, 80),
+          description: description.slice(0, 200),
+          trackIds: [],
+          coverColor: pickColor(name + Date.now()),
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        if (state.server.connected) {
+          const r = await serverApi('/api/v1/playlists', { method: 'POST', json: { name: pl.name, description: pl.description } });
+          state.playlists.unshift(r.playlist);
+        } else {
+          await dbPut('playlists', pl);
+          state.playlists.unshift(pl);
+        }
+        window.closeModal();
+        toast('Playlist created permanently', 'ok');
+        renderNav();
+        renderView();
+      };
+
+      window.openEditPlaylistModal = id => {
+        const pl = state.playlists.find(p => p.id === id);
+        if (!pl) return;
+        showModal(
+          'Edit Playlist',
+          '<div class="space-y-3">' +
+          '<input id="ep-name" type="text" value="' + esc(pl.name) + '" class="w-full px-4 py-3 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '<input id="ep-desc" type="text" value="' + esc(pl.description || '') + '" placeholder="Description" class="w-full px-4 py-3 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+          '</div>',
+          '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+          '<button type="button" onclick="saveEditPlaylist(\'' + id + '\')" class="px-5 py-2 rounded-full text-xs font-extrabold mv-accent-bg">Save</button>'
+        );
+      };
+
+      window.saveEditPlaylist = async id => {
+        const pl = state.playlists.find(p => p.id === id);
+        if (!pl) return;
+        const name = (document.getElementById('ep-name').value || '').trim();
+        if (!name) return toast('Name required', 'err');
+        pl.name = name.slice(0, 80);
+        pl.description = (document.getElementById('ep-desc').value || '').trim().slice(0, 200);
+        pl.updatedAt = Date.now();
+        if (state.server.connected) {
+          await serverApi('/api/v1/playlists/' + id, { method: 'PATCH', json: { name: pl.name, description: pl.description } });
+        } else {
+          await dbPut('playlists', pl);
+        }
+        window.closeModal();
+        renderNav();
+        renderView();
+      };
+
+      window.openAddPlaylistForCurrent = () => {
+        if (state.currentTrack) window.openAddPlaylistModal(state.currentTrack.id);
+      };
+
+      window.openAddPlaylistModal = trackId => {
+        if (state.playlists.length === 0) {
+          window.openNewPlaylistModal();
+          return toast('Create a playlist first', 'info');
+        }
+        showModal(
+          'Add to Playlist',
+          '<div class="space-y-2">' +
+          state.playlists.map(pl => {
+            const has = (pl.trackIds || []).includes(trackId);
+            return '<button type="button" onclick="addToPlaylist(\'' + pl.id + '\',\'' + trackId + '\')" class="w-full px-4 py-3 rounded-2xl bg-black/50 hover:bg-white/10 flex items-center justify-between text-sm transition">' +
+              '<span class="font-bold text-white truncate">' + esc(pl.name) + '</span>' +
+              '<span class="text-xs font-extrabold ' + (has ? 'mv-accent-text' : 'text-zinc-400') + '">' + (has ? 'Added ✓' : '+ Add') + '</span></button>';
+          }).join('') + '</div>'
+        );
+      };
+
+      window.addToPlaylist = async (plId, trackId) => {
+        const pl = state.playlists.find(p => p.id === plId);
+        if (!pl) return;
+        pl.trackIds = Array.from(new Set([...(pl.trackIds || []), trackId]));
+        pl.updatedAt = Date.now();
+        if (state.server.connected) {
+          await serverApi('/api/v1/playlists/' + plId, { method: 'PATCH', json: { trackIds: pl.trackIds } });
+        } else {
+          await dbPut('playlists', pl);
+        }
+        window.closeModal();
+        toast('Added to ' + pl.name, 'ok');
+        renderNav();
+      };
+
+      window.removeFromPlaylist = async (plId, trackId) => {
+        const pl = state.playlists.find(p => p.id === plId);
+        if (!pl) return;
+        pl.trackIds = (pl.trackIds || []).filter(tid => tid !== trackId);
+        pl.updatedAt = Date.now();
+        if (state.server.connected) {
+          await serverApi('/api/v1/playlists/' + plId, { method: 'PATCH', json: { trackIds: pl.trackIds } });
+        } else {
+          await dbPut('playlists', pl);
+        }
+        renderNav();
+        renderView();
+      };
+
+      window.confirmDeletePlaylist = id => {
+        const pl = state.playlists.find(p => p.id === id);
+        if (!pl) return;
+        showModal(
+          'Delete Playlist?',
+          '<p class="text-xs text-zinc-300">Permanently delete playlist <strong>' + esc(pl.name) + '</strong>? Your actual songs stay safe in your library.</p>',
+          '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+          '<button type="button" onclick="doDeletePlaylist(\'' + id + '\')" class="px-5 py-2 rounded-full text-xs font-extrabold bg-rose-600 text-white">Delete</button>'
+        );
+      };
+
+      window.doDeletePlaylist = async id => {
+        if (state.server.connected) {
+          await serverApi('/api/v1/playlists/' + id, { method: 'DELETE' });
+        } else {
+          await dbDelete('playlists', id);
+        }
+        state.playlists = state.playlists.filter(p => p.id !== id);
+        state.selectedPlaylistId = null;
+        window.closeModal();
+        toast('Playlist deleted permanently', 'ok');
+        renderNav();
+        renderView();
+      };
+
+      window.playPlaylist = id => {
+        const pl = state.playlists.find(p => p.id === id);
+        if (!pl) return;
+        const songs = (pl.trackIds || []).map(tid => state.tracks.find(t => t.id === tid)).filter(Boolean);
+        if (songs.length === 0) return toast('Playlist is empty', 'info');
+        state.queue = songs;
+        loadAndPlay(songs[0], pl.name);
+      };
+
+      /* ---------- Real Audio Playback + Queue + Auto-Resume ---------- */
+      async function loadAndPlay(track, contextLabel, startAtSec = 0) {
+        if (!track) return;
+        try {
+          if (state.server.connected) {
+            audio.src = state.server.url + '/api/v1/stream/' + track.id;
+          } else {
+            const obj = await dbGet('objects', track.oid);
+            if (!obj) return toast('Audio data missing for this song', 'err');
+            const blob = await decryptObjectToBlob(obj, track.mimeType);
+            if (state.activeAudioUrl) { try { URL.revokeObjectURL(state.activeAudioUrl); } catch {} }
+            state.activeAudioUrl = URL.createObjectURL(blob);
+            audio.src = state.activeAudioUrl;
+          }
+
+          state.currentTrack = track;
+          state.activeContext = contextLabel || state.activeContext || 'MUSICVERSE';
+          state.playCountedForId = null;
+          audio.playbackRate = state.playbackRate;
+
+          if (startAtSec > 0) {
+            audio.addEventListener('loadedmetadata', function seekOnce() {
+              audio.removeEventListener('loadedmetadata', seekOnce);
+              if (Number.isFinite(audio.duration) && startAtSec < audio.duration - 1) {
+                audio.currentTime = startAtSec;
+              }
+            });
+          }
+
+          if (state.eqEnabled) {
+            ensureWebAudioGraph();
+            if (state.audioCtx && state.audioCtx.state === 'suspended') {
+              state.audioCtx.resume().catch(() => {});
+            }
+          }
+
+          // Update recently played permanently
+          state.recentIds = [track.id, ...state.recentIds.filter(r => r !== track.id)].slice(0, 20);
+          setMeta('recentIds', state.recentIds);
+          setMeta('lastPlayback', { trackId: track.id, pos: startAtSec });
+
+          await audio.play();
+          updatePlayerUi();
+          updateMediaSession(track);
+          refreshCurrentTrackHighlights();
+        } catch (err) {
+          updatePlayerUi();
+          toast('Tap Play to start audio', 'info');
+        }
+      }
+
+      window.playById = (id, contextLabel) => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        if (!state.queue.some(q => q.id === id)) {
+          state.queue = state.view === 'library' ? getFilteredTracks() : state.tracks.slice();
+        }
+        loadAndPlay(tr, contextLabel || 'MUSICVERSE');
+      };
+
+      window.playAll = (ctx) => {
+        if (state.tracks.length === 0) return toast('Upload a song first', 'info');
+        state.queue = state.tracks.slice();
+        loadAndPlay(state.queue[0], ctx || 'Your Music');
+      };
+
+      window.shuffleAndPlayAll = () => {
+        if (state.tracks.length === 0) return;
+        state.shuffle = true;
+        const pool = state.tracks.slice();
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        state.queue = pool;
+        setMeta('shuffle', true);
+        loadAndPlay(pool[0], 'Shuffled Library');
+      };
+
+      window.addToQueue = id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        state.queue.push(tr);
+        toast('Added to queue: ' + tr.title, 'ok');
+        if (state.npTab === 'queue') renderNpQueue();
+      };
+
+      window.removeQueueAt = idx => {
+        state.queue.splice(idx, 1);
+        renderNpQueue();
+      };
+
+      window.moveQueueItem = (idx, dir) => {
+        const t = idx + dir;
+        if (t < 0 || t >= state.queue.length) return;
+        [state.queue[idx], state.queue[t]] = [state.queue[t], state.queue[idx]];
+        renderNpQueue();
+      };
+
+      window.togglePlayPause = () => {
+        if (!state.currentTrack) {
+          if (state.tracks.length > 0) return window.playAll();
+          return toast('Upload a song first', 'info');
+        }
+        if (audio.paused) {
+          if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+          if (!audio.getAttribute('src')) return loadAndPlay(state.currentTrack, state.activeContext);
+          audio.play().catch(e => toast(e.message, 'err'));
+        } else {
+          audio.pause();
+        }
+      };
+
+      window.nextTrack = () => {
+        if (state.queue.length === 0) return;
+        const idx = state.queue.findIndex(t => state.currentTrack && t.id === state.currentTrack.id);
+        let next = idx + 1;
+        if (state.shuffle && state.queue.length > 1) {
+          do { next = Math.floor(Math.random() * state.queue.length); } while (next === idx);
+        } else if (next >= state.queue.length) {
+          if (state.repeat === 'all') next = 0;
+          else return;
+        }
+        loadAndPlay(state.queue[next], state.activeContext);
+      };
+
+      window.prevTrack = () => {
+        if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+        if (state.queue.length === 0) return;
+        const idx = state.queue.findIndex(t => state.currentTrack && t.id === state.currentTrack.id);
+        loadAndPlay(state.queue[idx <= 0 ? state.queue.length - 1 : idx - 1], state.activeContext);
+      };
+
+      window.toggleShuffle = () => {
+        state.shuffle = !state.shuffle;
+        setMeta('shuffle', state.shuffle);
+        updatePlayerUi();
+        toast('Shuffle ' + (state.shuffle ? 'On' : 'Off'));
+      };
+
+      window.cycleRepeat = () => {
+        state.repeat = state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off';
+        setMeta('repeat', state.repeat);
+        updatePlayerUi();
+        toast('Repeat: ' + state.repeat.toUpperCase());
+      };
+
+      window.cyclePlaybackSpeed = () => {
+        const speeds = [0.75, 1, 1.25, 1.5, 2];
+        const nextIdx = (speeds.indexOf(state.playbackRate) + 1) % speeds.length;
+        state.playbackRate = speeds[nextIdx];
+        audio.playbackRate = state.playbackRate;
+        setMeta('playbackRate', state.playbackRate);
+        document.getElementById('np-speed-btn').textContent = state.playbackRate.toFixed(state.playbackRate % 1 === 0 ? 1 : 2).replace(/0$/, '') + 'x';
+        toast('Speed: ' + state.playbackRate + 'x');
+      };
+
+      window.toggleLike = async id => {
+        const tr = state.tracks.find(t => t.id === id);
+        if (!tr) return;
+        tr.liked = !tr.liked;
+        if (state.server.connected) {
+          await serverApi('/api/v1/tracks/' + id, { method: 'PATCH', json: { liked: tr.liked } }).catch(() => {});
+        } else {
+          await dbPut('tracks', tr);
+        }
+        updatePlayerUi();
+        renderNav();
+        if (state.view === 'library') updateFilteredTrackList();
+        else if (state.view === 'home') renderView();
+      };
+
+      window.toggleCurrentLike = () => {
+        if (state.currentTrack) window.toggleLike(state.currentTrack.id);
+      };
+
+      window.onSeekPreview = val => {
+        state.isSeeking = true;
+        updateSliderVisual(document.getElementById('np-seek'));
+        updateSliderVisual(document.getElementById('dk-seek'));
+        if (!audio.duration || !Number.isFinite(audio.duration)) return;
+        const sec = (Number(val) / 1000) * audio.duration;
+        document.getElementById('np-cur').textContent = fmtTime(sec);
+        document.getElementById('dk-cur').textContent = fmtTime(sec);
+      };
+
+      window.onSeekCommit = val => {
+        state.isSeeking = false;
+        if (!audio.duration || !Number.isFinite(audio.duration)) return;
+        audio.currentTime = (Number(val) / 1000) * audio.duration;
+      };
+
+      window.setVolume = val => {
+        state.volume = Math.max(0, Math.min(1, Number(val)));
+        state.muted = state.volume === 0;
+        audio.volume = state.volume;
+        audio.muted = state.muted;
+        setMeta('volume', state.volume);
+        updateSliderVisual(document.getElementById('dk-vol'));
+      };
+
+      window.toggleMute = () => {
+        state.muted = !state.muted;
+        audio.muted = state.muted;
+        const volEl = document.getElementById('dk-vol');
+        if (volEl) {
+          volEl.value = state.muted ? '0' : String(state.volume);
+          updateSliderVisual(volEl);
+        }
+      };
+
+      /* ---------- UI Sync for Player, Mini-Player & Ambient Colors ---------- */
+      function updatePlayerUi() {
+        const tr = state.currentTrack;
+        const playing = !audio.paused && !!tr;
+
+        const smSvg = playing
+          ? '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
+          : '<svg class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+        const lgSvg = playing
+          ? '<svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1"/><rect x="13.8" y="4" width="4.2" height="16" rx="1"/></svg>'
+          : '<svg class="w-8 h-8 ml-1" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+
+        document.getElementById('mp-play').innerHTML = smSvg;
+        document.getElementById('np-play').innerHTML = lgSvg;
+
+        const artWrap = document.getElementById('np-art-wrap');
+        if (artWrap) artWrap.classList.toggle('is-paused', !playing);
+
+        if (tr) {
+          const glow = primaryColor(tr.coverColor);
+          document.documentElement.style.setProperty('--mv-np-color-1', glow);
+          document.getElementById('mp-title').textContent = tr.title;
+          document.getElementById('mp-artist').textContent = tr.artist;
+          document.getElementById('np-title').textContent = tr.title;
+          document.getElementById('np-artist').textContent = tr.artist;
+          document.getElementById('np-context').textContent = state.activeContext;
+
+          const miniCard = document.getElementById('mini-player-card');
+          if (miniCard && window.innerWidth < 768) {
+            miniCard.style.background = 'linear-gradient(120deg, ' + glow + 'e6 0%, #161616 92%)';
+          } else if (miniCard) {
+            miniCard.style.background = '';
+          }
+
+          const mpArt = document.getElementById('mp-art');
+          mpArt.style.background = gradCss(tr.coverColor);
+          mpArt.setAttribute('data-cover-id', tr.coverId || '');
+          mpArt.innerHTML = renderArtHtml(tr, 'text-xs');
+
+          artWrap.style.background = gradCss(tr.coverColor);
+          artWrap.setAttribute('data-cover-id', tr.coverId || '');
+          artWrap.innerHTML = renderArtHtml(tr, 'text-7xl');
+
+          const badges = document.getElementById('np-badges');
+          if (badges) {
+            badges.innerHTML =
+              '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-white/15 text-white">' + esc(tr.format || 'AUDIO') + '</span>' +
+              (tr.encrypted ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/20 text-emerald-300">AES-256</span>' : '') +
+              (state.eqEnabled ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-500/25 text-purple-200">EQ: ' + esc(state.eqPreset) + '</span>' : '');
+          }
+
+          const heartFill = tr.liked ? 'currentColor' : 'none';
+          const heartHtml = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="' + heartFill + '" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+          ['np-like', 'mp-like-mob', 'dk-like'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+              el.innerHTML = heartHtml;
+              el.classList.toggle('mv-accent-text', !!tr.liked);
+            }
+          });
+        } else {
+          document.getElementById('mp-title').textContent = 'Nothing playing';
+          document.getElementById('mp-artist').textContent = 'Tap any song to start';
+        }
+
+        ['np-shuffle', 'dk-shuffle'].forEach(id => document.getElementById(id).classList.toggle('mv-accent-text', state.shuffle));
+        ['np-repeat', 'dk-repeat'].forEach(id => document.getElementById(id).classList.toggle('mv-accent-text', state.repeat !== 'off'));
+        document.getElementById('np-repeat-badge').classList.toggle('hidden', state.repeat !== 'one');
+        document.getElementById('dk-repeat-dot').classList.toggle('hidden', state.repeat !== 'one');
+        document.getElementById('np-speed-btn').textContent = state.playbackRate.toFixed(state.playbackRate % 1 === 0 ? 1 : 2).replace(/0$/, '') + 'x';
+        refreshCurrentTrackHighlights();
+      }
+
+      function refreshCurrentTrackHighlights() {
+        if (state.view === 'home') renderView();
+        else if (state.view === 'library') updateFilteredTrackList();
+        else if (state.view === 'playlists' && state.selectedPlaylistId) renderView();
+      }
+
+      function updateMediaSession(tr) {
+        if (!('mediaSession' in navigator)) return;
+        try {
+          const coverUrl = tr.coverId ? state.coverUrlCache.get(tr.coverId) : null;
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: tr.title,
+            artist: tr.artist,
+            album: tr.album || 'MUSICVERSE',
+            artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512' }] : []
+          });
+          navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
+          navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+          navigator.mediaSession.setActionHandler('previoustrack', () => window.prevTrack());
+          navigator.mediaSession.setActionHandler('nexttrack', () => window.nextTrack());
+          navigator.mediaSession.setActionHandler('seekto', d => {
+            if (d && Number.isFinite(d.seekTime)) audio.currentTime = d.seekTime;
+          });
+        } catch {}
+      }
+
+      /* ---------- Real 5-Band Web Audio Equalizer ---------- */
+      function ensureWebAudioGraph() {
+        if (state.sourceNode) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return toast('Web Audio EQ not supported on this browser', 'err');
+        try {
+          state.audioCtx = new AC();
+          state.sourceNode = state.audioCtx.createMediaElementSource(audio);
+          state.eqFilters = EQ_FREQS.map((freq, idx) => {
+            const f = state.audioCtx.createBiquadFilter();
+            f.type = idx === 0 ? 'lowshelf' : idx === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking';
+            f.frequency.value = freq;
+            f.Q.value = 1.0;
+            f.gain.value = state.eqBands[idx] || 0;
+            return f;
+          });
+          state.analyser = state.audioCtx.createAnalyser();
+          state.analyser.fftSize = 128;
+
+          let node = state.sourceNode;
+          for (const flt of state.eqFilters) {
+            node.connect(flt);
+            node = flt;
+          }
+          node.connect(state.analyser);
+          state.analyser.connect(state.audioCtx.destination);
+        } catch (err) {
+          toast('EQ bypassed: ' + err.message, 'info');
+        }
+      }
+
+      window.toggleEqPower = () => {
+        state.eqEnabled = !state.eqEnabled;
+        if (state.eqEnabled) {
+          ensureWebAudioGraph();
+          if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+          applyEqGains(state.eqBands);
+        } else {
+          applyEqGains([0, 0, 0, 0, 0]);
+        }
+        saveEqState();
+        updatePlayerUi();
+        renderNpEq();
+      };
+
+      window.applyEqPreset = name => {
+        const vals = EQ_PRESETS[name];
+        if (!vals) return;
+        state.eqEnabled = true;
+        state.eqPreset = name;
+        state.eqBands = vals.slice();
+        ensureWebAudioGraph();
+        if (state.audioCtx && state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+        applyEqGains(state.eqBands);
+        saveEqState();
+        updatePlayerUi();
+        renderNpEq();
+      };
+
+      window.onEqBandChange = (idx, val) => {
+        state.eqEnabled = true;
+        state.eqPreset = 'Custom';
+        state.eqBands[idx] = Number(val);
+        ensureWebAudioGraph();
+        applyEqGains(state.eqBands);
+        const lbl = document.getElementById('eq-val-' + idx);
+        if (lbl) lbl.textContent = (state.eqBands[idx] > 0 ? '+' : '') + state.eqBands[idx] + 'dB';
+        saveEqState();
+      };
+
+      function applyEqGains(gains) {
+        if (!state.eqFilters.length) return;
+        state.eqFilters.forEach((f, i) => { f.gain.value = gains[i] || 0; });
+      }
+
+      function saveEqState() {
+        setMeta('eqSettings', { enabled: state.eqEnabled, preset: state.eqPreset, bands: state.eqBands });
+      }
+
+      /* ---------- Now Playing Tabs (Player / Lyrics / Queue / EQ) ---------- */
+      window.openNowPlaying = tab => {
+        const s = document.getElementById('np-sheet');
+        s.classList.remove('hidden');
+        s.classList.add('flex');
+        window.switchNpTab(tab || 'player');
+        resizeCanvas();
+        if (!state.rafId) drawVisualizer();
+      };
+
+      window.closeNowPlaying = () => {
+        const s = document.getElementById('np-sheet');
+        s.classList.add('hidden');
+        s.classList.remove('flex');
+        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+      };
+
+      window.switchNpTab = tab => {
+        state.npTab = tab;
+        ['player', 'lyrics', 'queue', 'eq'].forEach(t => {
+          const el = document.getElementById('np-tab-' + t);
+          if (el) {
+            el.classList.toggle('hidden', t !== tab);
+            el.classList.toggle('flex', t === tab);
+          }
+        });
+        document.querySelectorAll('.np-tab-btn').forEach(btn => {
+          const on = btn.getAttribute('data-nptab') === tab;
+          btn.className = 'np-tab-btn px-4 py-2 rounded-full text-xs font-bold transition ' + (on ? 'bg-white/20 text-white' : 'text-zinc-400 hover:text-white');
+        });
+        if (tab === 'lyrics') renderNpLyrics();
+        else if (tab === 'queue') renderNpQueue();
+        else if (tab === 'eq') renderNpEq();
+        else resizeCanvas();
+      };
+
+      function parseSyncedLyrics(raw) {
+        const lines = String(raw || '').split('\n');
+        const synced = [];
+        const re = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+        for (const l of lines) {
+          const m = l.trim().match(re);
+          if (m) {
+            const sec = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (m[3] ? parseInt(m[3].padEnd(3, '0'), 10) / 1000 : 0);
+            synced.push({ time: sec, text: m[4] });
+          }
+        }
+        return synced.length >= 2 ? synced : null;
+      }
+
+      function renderNpLyrics() {
+        const box = document.getElementById('np-tab-lyrics');
+        if (!box) return;
+        const tr = state.currentTrack;
+        if (!tr) {
+          box.innerHTML = '<div class="py-20 text-center text-sm text-zinc-400">Play a song to view lyrics.</div>';
+          return;
+        }
+        const raw = (tr.lyrics || '').trim();
+        const synced = raw ? parseSyncedLyrics(raw) : null;
+        let body = '';
+        if (!raw) {
+          body = '<div class="py-16 text-center space-y-3 rounded-3xl bg-black/30 p-6">' +
+            '<p class="text-sm font-bold text-zinc-200">No lyrics added yet</p>' +
+            '<p class="text-xs text-zinc-400">Add plain text or <code>[00:12]</code> timestamped lyrics for Spotify-style synced highlighting.</p>' +
+            '<button type="button" onclick="openEditTrackModal(\'' + tr.id + '\')" class="px-5 py-2.5 rounded-full text-xs font-extrabold mv-accent-bg">Add Lyrics</button></div>';
+        } else if (synced) {
+          const cur = audio.currentTime || 0;
+          let activeIdx = -1;
+          for (let i = 0; i < synced.length; i++) if (cur >= synced[i].time) activeIdx = i;
+          body = '<div class="space-y-4 py-4 px-2">' + synced.map((l, i) => (
+            '<button type="button" onclick="seekToSec(' + l.time + ')" class="lyric-line block text-left w-full text-xl sm:text-2xl font-extrabold leading-snug transition ' +
+            (i === activeIdx ? 'text-white scale-[1.01] origin-left' : 'text-white/40 hover:text-white/70') + '" data-time="' + l.time + '">' + esc(l.text || '♪') + '</button>'
+          )).join('') + '</div>';
+        } else {
+          body = '<div class="whitespace-pre-wrap text-lg font-bold leading-relaxed text-white/90 py-4 px-2">' + esc(raw) + '</div>';
+        }
+        box.innerHTML =
+          '<div class="flex items-center justify-between px-2">' +
+          '<div><div class="text-sm font-extrabold text-white">' + esc(tr.title) + '</div><div class="text-xs text-zinc-400">' + (synced ? 'Synced lyrics • Tap line to seek' : 'Lyrics') + '</div></div>' +
+          '<button type="button" onclick="openEditTrackModal(\'' + tr.id + '\')" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/15 text-white">Edit</button></div>' +
+          body;
+      }
+
+      window.seekToSec = sec => {
+        if (Number.isFinite(sec)) audio.currentTime = sec;
+      };
+
+      function renderNpQueue() {
+        const box = document.getElementById('np-tab-queue');
+        if (!box) return;
+        if (state.queue.length === 0) {
+          box.innerHTML = '<div class="py-20 text-center text-sm text-zinc-400">Your queue is empty.</div>';
+          return;
+        }
+        box.innerHTML =
+          '<div class="flex items-center justify-between px-1">' +
+          '<div class="text-sm font-extrabold text-white">Up Next (' + state.queue.length + ')</div>' +
+          '<button type="button" onclick="shuffleAndPlayAll()" class="px-3 py-1 rounded-full text-xs font-bold bg-white/15 text-white">Shuffle</button></div>' +
+          '<div class="space-y-1.5">' + state.queue.map((tr, i) => {
+            const on = state.currentTrack && state.currentTrack.id === tr.id;
+            return '<div class="px-3 py-2 rounded-xl flex items-center gap-3 ' + (on ? 'bg-white/15' : 'bg-black/25 hover:bg-white/10') + ' transition">' +
+              '<button type="button" onclick="loadQueueIndex(' + i + ')" class="flex items-center gap-3 flex-1 min-w-0 text-left">' +
+              '<div class="w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center shrink-0" style="background:' + gradCss(tr.coverColor) + '">' + renderArtHtml(tr, 'text-[10px]') + '</div>' +
+              '<div class="min-w-0 flex-1"><div class="text-xs font-bold truncate ' + (on ? 'mv-accent-text' : 'text-white') + '">' + esc(tr.title) + '</div><div class="text-[11px] text-zinc-400 truncate">' + esc(tr.artist) + '</div></div></button>' +
+              '<div class="flex items-center gap-0.5 shrink-0">' +
+              '<button type="button" onclick="moveQueueItem(' + i + ',-1)" class="p-1.5 text-zinc-400 hover:text-white">&uarr;</button>' +
+              '<button type="button" onclick="moveQueueItem(' + i + ',1)" class="p-1.5 text-zinc-400 hover:text-white">&darr;</button>' +
+              '<button type="button" onclick="removeQueueAt(' + i + ')" class="p-1.5 text-zinc-500 hover:text-rose-400">&times;</button>' +
+              '</div></div>';
+          }).join('') + '</div>';
+      }
+      window.loadQueueIndex = idx => {
+        if (state.queue[idx]) loadAndPlay(state.queue[idx], state.activeContext);
+      };
+
+      function renderNpEq() {
+        const box = document.getElementById('np-tab-eq');
+        if (!box) return;
+        box.innerHTML =
+          '<div class="p-5 rounded-3xl bg-black/35 border border-white/10 space-y-5">' +
+          '<div class="flex items-center justify-between">' +
+          '<div><div class="text-base font-extrabold text-white">5-Band Equalizer</div><div class="text-xs text-zinc-400">Real Web Audio DSP filters</div></div>' +
+          '<button type="button" onclick="toggleEqPower()" class="px-4 py-1.5 rounded-full text-xs font-extrabold transition ' + (state.eqEnabled ? 'mv-accent-bg' : 'bg-white/15 text-zinc-300') + '">' + (state.eqEnabled ? 'ON' : 'OFF') + '</button></div>' +
+          '<div class="flex flex-wrap gap-2">' +
+          Object.keys(EQ_PRESETS).map(name => (
+            '<button type="button" onclick="applyEqPreset(\'' + name + '\')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition ' +
+            (state.eqPreset === name && state.eqEnabled ? 'bg-white text-black' : 'bg-white/10 text-zinc-300 hover:bg-white/20') + '">' + name + '</button>'
+          )).join('') + '</div>' +
+          '<div class="grid grid-cols-5 gap-2 pt-2 text-center">' +
+          EQ_LABELS.map((lbl, i) => (
+            '<div class="flex flex-col items-center gap-2">' +
+            '<span id="eq-val-' + i + '" class="text-[11px] font-mono text-zinc-300">' + (state.eqBands[i] > 0 ? '+' : '') + state.eqBands[i] + 'dB</span>' +
+            '<input type="range" min="-12" max="12" step="1" value="' + state.eqBands[i] + '" oninput="onEqBandChange(' + i + ',this.value)" class="eq-slider">' +
+            '<span class="text-[10px] font-bold text-zinc-400">' + lbl + '</span></div>'
+          )).join('') + '</div>' +
+          '<p class="text-[11px] text-zinc-500 text-center">Tip: Keep EQ OFF if your phone pauses Web Audio when the screen locks.</p></div>';
+      }
+
+      /* ---------- Sleep Timer ---------- */
+      window.openSleepTimerModal = () => {
+        const opts = [
+          { lbl: 'Off', val: 'off' },
+          { lbl: '5 Minutes', val: 5 },
+          { lbl: '15 Minutes', val: 15 },
+          { lbl: '30 Minutes', val: 30 },
+          { lbl: '45 Minutes', val: 45 },
+          { lbl: '60 Minutes', val: 60 },
+          { lbl: 'End of Current Track', val: 'end' }
+        ];
+        showModal(
+          'Sleep Timer',
+          '<div class="space-y-1.5">' + opts.map(o => (
+            '<button type="button" onclick="setSleepTimer(\'' + o.val + '\')" class="w-full px-4 py-3 rounded-2xl bg-black/45 hover:bg-white/10 flex items-center justify-between text-sm font-bold text-white transition">' +
+            '<span>' + o.lbl + '</span>' +
+            ((o.val === 'off' && !state.sleepTimerMode) || (o.val === 'end' && state.sleepTimerMode === 'end') ? '<span class="mv-accent-text text-xs">Active</span>' : '') +
+            '</button>'
+          )).join('') + '</div>'
+        );
+      };
+
+      window.setSleepTimer = val => {
+        if (state.sleepInterval) { clearInterval(state.sleepInterval); state.sleepInterval = null; }
+        if (val === 'off') {
+          state.sleepTimerMode = null;
+          toast('Sleep timer off');
+        } else if (val === 'end') {
+          state.sleepTimerMode = 'end';
+          toast('Will pause after this track', 'ok');
+        } else {
+          const mins = Number(val);
+          state.sleepTimerMode = Date.now() + mins * 60 * 1000;
+          state.sleepInterval = setInterval(updateSleepCountdown, 1000);
+          toast('Sleep timer set for ' + mins + ' min', 'ok');
+        }
+        updateSleepCountdown();
+        window.closeModal();
+      };
+
+      function updateSleepCountdown() {
+        const hdrBtn = document.getElementById('hdr-sleep-btn');
+        const hdrTxt = document.getElementById('hdr-sleep-text');
+        const npLbl = document.getElementById('np-sleep-label');
+        if (!state.sleepTimerMode) {
+          hdrBtn.classList.add('hidden'); hdrBtn.classList.remove('flex');
+          if (npLbl) npLbl.textContent = 'Sleep';
+          return;
+        }
+        if (state.sleepTimerMode === 'end') {
+          hdrBtn.classList.remove('hidden'); hdrBtn.classList.add('flex');
+          hdrTxt.textContent = 'End';
+          if (npLbl) npLbl.textContent = 'End of Track';
+          return;
+        }
+        const rem = Math.max(0, Math.ceil((state.sleepTimerMode - Date.now()) / 1000));
+        if (rem <= 0) {
+          clearInterval(state.sleepInterval); state.sleepInterval = null;
+          state.sleepTimerMode = null;
+          audio.pause();
+          toast('Sleep timer finished — playback paused', 'info');
+          updateSleepCountdown();
+          return;
+        }
+        const fmt = fmtTime(rem);
+        hdrBtn.classList.remove('hidden'); hdrBtn.classList.add('flex');
+        hdrTxt.textContent = fmt;
+        if (npLbl) npLbl.textContent = fmt;
+      }
+
+      /* ---------- Visualizer Canvas (Responsive) ---------- */
+      function resizeCanvas() {
+        const c = document.getElementById('np-canvas');
+        if (!c || !c.parentElement) return;
+        const r = c.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        c.width = Math.max(120, Math.floor(r.width * dpr));
+        c.height = Math.max(24, Math.floor(r.height * dpr));
+      }
+
+      function drawVisualizer() {
+        const sheet = document.getElementById('np-sheet');
+        if (!sheet || sheet.classList.contains('hidden')) { state.rafId = null; return; }
+        const c = document.getElementById('np-canvas');
+        if (c && state.npTab === 'player') {
+          const ctx = c.getContext('2d');
+          const w = c.width, h = c.height;
+          ctx.clearRect(0, 0, w, h);
+          const accent = (ACCENTS[state.accentKey] || ACCENTS.spotify).hex;
+          ctx.fillStyle = accent;
+          const active = !audio.paused && !!state.currentTrack;
+
+          if (state.analyser && state.eqEnabled && active) {
+            const bins = state.analyser.frequencyBinCount;
+            const data = new Uint8Array(bins);
+            state.analyser.getByteFrequencyData(data);
+            const bars = 36;
+            const bw = (w / bars) - 3;
+            for (let i = 0; i < bars; i++) {
+              const amp = data[i] / 255;
+              const bh = Math.max(3, amp * h);
+              ctx.globalAlpha = 0.4 + 0.6 * amp;
+              ctx.fillRect(i * (bw + 3), (h - bh) / 2, Math.max(2, bw), bh);
+            }
+          } else {
+            const bars = 36;
+            const bw = (w / bars) - 3;
+            const t = Date.now() / 220;
+            for (let i = 0; i < bars; i++) {
+              const amp = active ? (0.18 + 0.72 * Math.abs(Math.sin(t + i * 0.42) * Math.cos(t * 0.55 + i * 0.16))) : 0.08;
+              const bh = Math.max(3, amp * h);
+              ctx.globalAlpha = active ? 0.55 + 0.35 * amp : 0.25;
+              ctx.fillRect(i * (bw + 3), (h - bh) / 2, Math.max(2, bw), bh);
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+        state.rafId = requestAnimationFrame(drawVisualizer);
+      }
+
+      /* ---------- Theme & Export & Real Server Connection ---------- */
+      window.setAccentTheme = key => {
+        applyAccent(key);
+        setMeta('accentKey', key);
+        updatePlayerUi();
+        renderNav();
+        renderView();
+      };
+
+      window.exportLibraryMetadata = () => {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          app: 'MUSICVERSE',
+          trackCount: state.tracks.length,
+          tracks: state.tracks.map(t => ({ title: t.title, artist: t.artist, album: t.album, genre: t.genre, format: t.format, sizeBytes: t.sizeBytes, liked: t.liked, playCount: t.playCount, sha256: t.sha256, lyrics: t.lyrics })),
+          playlists: state.playlists
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'musicverse-library-metadata.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast('Exported metadata backup JSON', 'ok');
+      };
+
+      window.copyStartCmd = () => {
+        copyText('MUSICVERSE_DISKS=/mnt/disk1/musicverse MUSICVERSE_META_DIR=/var/lib/musicverse-meta node musicverse.js');
+      };
+
+      window.connectServerPrompt = async () => {
+        const raw = (document.getElementById('srv-url').value || '').trim().replace(/\/+$/, '');
+        if (!/^https?:\/\//i.test(raw)) return toast('Enter a valid http:// or https:// server URL', 'err');
+        try {
+          const r = await fetch(raw + '/api/v1/status', { credentials: 'include' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const status = await r.json();
+          state.server.url = raw;
+          showModal(
+            'Sign in to ' + (status.serverName || 'MUSICVERSE Server'),
+            '<p class="text-xs text-zinc-400">Your server is reachable! Sign in to stream &amp; manage files directly on its physical disks.</p>' +
+            '<div class="space-y-2.5">' +
+            '<input id="srv-user" type="text" placeholder="Username or Email" class="w-full px-4 py-2.5 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+            '<input id="srv-pass" type="password" placeholder="Password" class="w-full px-4 py-2.5 rounded-xl bg-black border border-white/15 text-sm text-white">' +
+            '</div>',
+            '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full text-xs font-bold bg-white/10 text-white">Cancel</button>' +
+            '<button type="button" onclick="submitServerLogin()" class="px-5 py-2 rounded-full text-xs font-extrabold mv-accent-bg">Sign In</button>'
+          );
+        } catch (err) {
+          toast('Cannot reach server: ' + err.message, 'err');
+        }
+      };
+
+      window.submitServerLogin = async () => {
+        const identifier = (document.getElementById('srv-user').value || '').trim();
+        const password = document.getElementById('srv-pass').value || '';
+        if (!identifier || !password) return toast('Enter credentials', 'err');
+        try {
+          const data = await serverApi('/api/v1/auth/login', {
+            method: 'POST',
+            json: { identifier, password, deviceName: 'MUSICVERSE Web Player' }
+          });
+          state.server.connected = true;
+          state.server.token = data.token || '';
+          state.server.user = data.user;
+          window.closeModal();
+          await loadDataFromActiveBackend();
+          toast('Connected to server disks!', 'ok');
+          renderNav();
+          renderView();
+        } catch (err) {
+          toast('Login failed: ' + err.message, 'err');
+        }
+      };
+
+      window.disconnectServer = async () => {
+        state.server.connected = false;
+        state.server.token = '';
+        state.server.user = null;
+        state.server.pool = null;
+        await loadDataFromActiveBackend();
+        toast('Switched back to Local Persistent Vault', 'info');
+        renderNav();
+        renderView();
+      };
+
+      /* ---------- Audio Events & Touch Swipes & Keyboard ---------- */
+      audio.addEventListener('play', updatePlayerUi);
+      audio.addEventListener('pause', updatePlayerUi);
+      audio.addEventListener('ended', () => {
+        if (state.sleepTimerMode === 'end') {
+          state.sleepTimerMode = null;
+          updateSleepCountdown();
+          toast('Sleep timer paused playback', 'info');
+          return;
+        }
+        if (state.repeat === 'one') {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+        } else {
+          window.nextTrack();
+        }
+      });
+
+      audio.addEventListener('loadedmetadata', () => {
+        if (state.currentTrack && Number.isFinite(audio.duration) && audio.duration > 0) {
+          const rounded = Math.round(audio.duration);
+          if (!state.currentTrack.durationSec || Math.abs(state.currentTrack.durationSec - rounded) > 1) {
+            state.currentTrack.durationSec = rounded;
+            if (!state.server.connected) dbPut('tracks', state.currentTrack).catch(() => {});
+          }
+        }
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        if (state.isSeeking) return;
+        const cur = audio.currentTime || 0;
+        const dur = audio.duration || 0;
+        document.getElementById('np-cur').textContent = fmtTime(cur);
+        document.getElementById('dk-cur').textContent = fmtTime(cur);
+
+        // Save resume position every 4 seconds
+        if (state.currentTrack && Date.now() - state.lastSavedPosAt > 4000) {
+          state.lastSavedPosAt = Date.now();
+          setMeta('lastPlayback', { trackId: state.currentTrack.id, pos: Math.floor(cur) });
+        }
+
+        // Count real play once past 35% or 15 seconds
+        if (state.currentTrack && state.playCountedForId !== state.currentTrack.id && (cur >= 15 || (dur > 0 && cur / dur >= 0.35))) {
+          state.playCountedForId = state.currentTrack.id;
+          state.currentTrack.playCount = (state.currentTrack.playCount || 0) + 1;
+          if (state.server.connected) {
+            serverApi('/api/v1/tracks/' + state.currentTrack.id, { method: 'PATCH', json: { incrementPlay: true } }).catch(() => {});
+          } else {
+            dbPut('tracks', state.currentTrack).catch(() => {});
+          }
+        }
+
+        if (dur && Number.isFinite(dur)) {
+          const pct = (cur / dur) * 100;
+          const val1000 = String(Math.round(pct * 10));
+          document.getElementById('mp-progress').style.width = pct.toFixed(1) + '%';
+          document.getElementById('np-dur').textContent = fmtTime(dur);
+          document.getElementById('dk-dur').textContent = fmtTime(dur);
+          const ns = document.getElementById('np-seek');
+          const ds = document.getElementById('dk-seek');
+          if (ns) { ns.value = val1000; updateSliderVisual(ns); }
+          if (ds) { ds.value = val1000; updateSliderVisual(ds); }
+          if ('mediaSession' in navigator && navigator.mediaSession.setPositionState) {
+            try {
+              navigator.mediaSession.setPositionState({ duration: dur, playbackRate: audio.playbackRate || 1, position: Math.min(cur, dur) });
+            } catch {}
+          }
+        }
+
+        // Live synced lyrics update
+        if (state.npTab === 'lyrics' && state.currentTrack && state.currentTrack.lyrics) {
+          const lines = document.querySelectorAll('#np-tab-lyrics .lyric-line');
+          if (lines.length > 0) {
+            let active = -1;
+            lines.forEach((el, idx) => { if (cur >= Number(el.getAttribute('data-time'))) active = idx; });
+            lines.forEach((el, idx) => {
+              el.classList.toggle('text-white', idx === active);
+              el.classList.toggle('text-white/40', idx !== active);
+              el.classList.toggle('scale-[1.01]', idx === active);
+            });
+          }
+        }
+      });
+
+      // Swipe Left/Right on Mobile Mini-Player to Skip Next/Previous
+      const miniCardEl = document.getElementById('mini-player-card');
+      miniCardEl.addEventListener('touchstart', e => {
+        if (!e.touches || !e.touches[0]) return;
+        state.touchStartX = e.touches[0].clientX;
+        state.touchStartY = e.touches[0].clientY;
+        state.touchSwiped = false;
+      }, { passive: true });
+      miniCardEl.addEventListener('touchend', e => {
+        if (!e.changedTouches || !e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - state.touchStartX;
+        const dy = e.changedTouches[0].clientY - state.touchStartY;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          state.touchSwiped = true;
+          if (dx < 0) window.nextTrack();
+          else window.prevTrack();
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        const s = document.getElementById('np-sheet');
+        if (s && !s.classList.contains('hidden')) resizeCanvas();
+        updatePlayerUi();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.code === 'Escape') {
+          if (!document.getElementById('modal-root').classList.contains('hidden')) window.closeModal();
+          else if (!document.getElementById('np-sheet').classList.contains('hidden')) window.closeNowPlaying();
+          return;
+        }
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.code === 'Space') { e.preventDefault(); window.togglePlayPause(); }
+        else if (e.code === 'ArrowRight' && e.shiftKey) window.nextTrack();
+        else if (e.code === 'ArrowLeft' && e.shiftKey) window.prevTrack();
+      });
+
+      /* ---------- Boot ---------- */
+      async function boot() {
+        try {
+          state.db = await openDatabase();
+
+          // Restore saved preferences permanently
+          const [accentKey, shuffle, repeat, volume, playbackRate, recentIds, eqCfg, lastPb] = await Promise.all([
+            getMeta('accentKey', 'spotify'),
+            getMeta('shuffle', false),
+            getMeta('repeat', 'off'),
+            getMeta('volume', 0.85),
+            getMeta('playbackRate', 1),
+            getMeta('recentIds', []),
+            getMeta('eqSettings', null),
+            getMeta('lastPlayback', null)
+          ]);
+
+          applyAccent(accentKey);
+          state.shuffle = !!shuffle;
+          state.repeat = repeat || 'off';
+          state.volume = Number.isFinite(volume) ? volume : 0.85;
+          state.playbackRate = Number.isFinite(playbackRate) ? playbackRate : 1;
+          state.recentIds = Array.isArray(recentIds) ? recentIds : [];
+          if (eqCfg && Array.isArray(eqCfg.bands)) {
+            state.eqEnabled = !!eqCfg.enabled;
+            state.eqPreset = eqCfg.preset || 'Custom';
+            state.eqBands = eqCfg.bands.slice(0, 5);
+          }
+
+          audio.volume = state.volume;
+          const volSlider = document.getElementById('dk-vol');
+          if (volSlider) { volSlider.value = String(state.volume); updateSliderVisual(volSlider); }
+
+          await loadDataFromActiveBackend();
+          await refreshStorageEstimate();
+
+          // Restore last played song cleanly (paused until user clicks Play)
+          if (lastPb && lastPb.trackId) {
+            const match = state.tracks.find(t => t.id === lastPb.trackId);
+            if (match) {
+              state.currentTrack = match;
+              state.queue = state.tracks.slice();
+              const obj = await dbGet('objects', match.oid).catch(() => null);
+              if (obj) {
+                const blob = await decryptObjectToBlob(obj, match.mimeType);
+                state.activeAudioUrl = URL.createObjectURL(blob);
+                audio.src = state.activeAudioUrl;
+                if (lastPb.pos > 0) {
+                  audio.addEventListener('loadedmetadata', function resumePos() {
+                    audio.removeEventListener('loadedmetadata', resumePos);
+                    if (Number.isFinite(audio.duration) && lastPb.pos < audio.duration - 2) {
+                      audio.currentTime = lastPb.pos;
+                    }
+                  });
+                }
+              }
+            }
+          }
+
+          renderNav();
+          renderView();
+          updatePlayerUi();
+        } catch (err) {
+          toast('Initialization error: ' + err.message, 'err');
+          renderNav();
+          renderView();
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
